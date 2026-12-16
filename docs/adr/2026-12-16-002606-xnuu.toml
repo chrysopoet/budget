@@ -1,0 +1,91 @@
+area = "product"
+
+[[claim]]
+id = "c1"
+text = "Real work may use the reserve and speculative work never does"
+check = "test crates/damper/tests/rules.rs::real_work_gets_the_reserve_and_speculation_never_does"
+
+[[claim]]
+id = "c2"
+text = "Under warn pressure speculative work is refused, and under critical pressure all work is, naming every speculative permit to drop"
+check = "test crates/damper/tests/rules.rs::memory_pressure_refuses_speculation_under_warn_and_everything_under_critical"
+
+[[claim]]
+id = "c3"
+text = "A refusal names the fewest permits of a lower class to drop, newest first"
+check = "test crates/damper/tests/rules.rs::the_fewest_lower_class_permits_are_named_newest_first"
+
+[[claim]]
+id = "c4"
+text = "What a consumer reports using replaces its permits in the total when it is larger"
+check = "test crates/damper/tests/rules.rs::what_a_consumer_reports_using_replaces_its_permits_when_larger"
+
+[[claim]]
+id = "c5"
+text = "A permit bound to a process is freed when the process ends or its id is reused"
+check = "test crates/damper/tests/rules.rs::a_permit_bound_to_a_process_is_freed_when_the_process_ends_or_its_id_is_reused"
+
+[[claim]]
+id = "c6"
+text = "A permit is freed by release, by drop, by its holder ending and by clear"
+check = "test crates/damper/tests/rules.rs::a_permit_is_freed_by_release_by_drop_by_its_holder_ending_and_by_clear"
+
+[[claim]]
+id = "c7"
+text = "A ledger or machine that fails is an error, and nothing is admitted"
+check = "test crates/damper/tests/rules.rs::a_failing_ledger_or_machine_is_an_error_and_nothing_is_admitted"
+
+[[claim]]
+id = "c8"
+text = "The file ledger passes the same ledger contract as the fake"
+check = "test crates/damper-fs/tests/fs.rs::the_file_ledger_passes_the_ledger_contract"
+
+[[claim]]
+id = "c9"
+text = "Concurrent requests from many threads never admit more than the budget"
+check = "test crates/damper-fs/tests/fs.rs::concurrent_requests_never_admit_more_than_the_budget"
+
+[[claim]]
+id = "c10"
+text = "A permit held by a lock is freed when its process is killed"
+check = "test crates/damper-fs/tests/fs.rs::a_permit_is_freed_when_its_process_is_killed"
+
+[[claim]]
+id = "c11"
+text = "A setting comes from a flag, then the environment, then the config file, then the default"
+check = "test crates/damper-fs/tests/fs.rs::a_flag_wins_over_the_environment_which_wins_over_the_config_file_which_wins_over_the_default"
+
+[[claim]]
+id = "c12"
+text = "The macOS adapter passes the system contract on this Mac"
+check = "test crates/damper-macos/src/lib.rs::the_mac_system_passes_the_system_contract"
+
+[[claim]]
+id = "c13"
+text = "A permit the command admits for a process is freed when that process is killed"
+check = "test crates/damper-cli/tests/cli.rs::a_permit_bound_to_a_process_is_freed_when_the_process_is_killed"
+
+[[claim]]
+id = "c14"
+text = "A refusal prints its reason on standard output and exits with 3"
+check = "test crates/damper-cli/tests/cli.rs::a_refusal_prints_its_reason_on_standard_output_and_exits_3"
+
+[[claim]]
+id = "c15"
+text = "The schema lists every output and error code, and matches its snapshot"
+check = "test crates/damper-cli/tests/cli.rs::the_schema_lists_every_output_and_error_code_and_matches_its_snapshot"
+
+[[claim]]
+id = "c16"
+text = "Two products share one budget through the libraries alone, and speculation gives way"
+check = "test crates/damper-consumer/tests/consumer.rs::two_products_share_one_budget_and_speculation_gives_way"
+
+[[claim]]
+id = "c17"
+text = "Each crate depends only on the crates it is allowed, and the core on nothing"
+check = "test crates/damper-cli/tests/architecture.rs::every_damper_crate_depends_only_on_its_allowed_crates"
+
+[[claim]]
+id = "c18"
+text = "A decision with eight permits held takes at most 1 ms at the median on this Mac"
+check = "command ledgerbook summary --measurement damper-admit --observation admit_us --require-passed --require-median-at-most admit_us=1000"

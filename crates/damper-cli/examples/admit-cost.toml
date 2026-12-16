@@ -1,0 +1,44 @@
+# What one decision costs on the real machine (ADR xnuu): a file ledger holding 8 permits, the macOS
+# system, and 200 admits and releases per run, each timed. Run from the repository's root:
+#   ledgerbook spec run crates/damper-cli/examples/admit-cost.toml
+spec = 1
+measurement = "damper-admit"
+command = ["target/release/examples/admit_cost"]
+setup = ["cargo", "build", "--release", "-q", "-p", "damper-cli", "--example", "admit_cost"]
+group = "held-8"
+repeat = 10
+warmup = 1
+timeout = "1m"
+
+[conditions_from]
+commit = ["git", "rev-parse", "--short", "HEAD"]
+
+[[observe]]
+name = "admit_us"
+pointer = "/admit_us"
+unit = "us"
+better = "lower"
+
+[[observe]]
+name = "admit_max_us"
+pointer = "/admit_max_us"
+unit = "us"
+better = "lower"
+
+[[observe]]
+name = "release_us"
+pointer = "/release_us"
+unit = "us"
+better = "lower"
+
+[[observe]]
+name = "release_max_us"
+pointer = "/release_max_us"
+unit = "us"
+better = "lower"
+
+[[observe]]
+name = "checked"
+pointer = "/passed"
+kind = "flag"
+equals = true

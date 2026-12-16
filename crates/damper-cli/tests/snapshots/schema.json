@@ -1,0 +1,396 @@
+{
+  "$defs": {
+    "bytes": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "error": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "description": "Stable. Scripts match this, never the message.",
+              "enum": [
+                "usage",
+                "prompt",
+                "no_terminal",
+                "not_confirmed",
+                "invalid_request",
+                "invalid_budget",
+                "no_such_permit",
+                "no_such_process",
+                "unsupported_system",
+                "ledger_busy",
+                "ledger_corrupt",
+                "system_unreadable",
+                "no_home",
+                "unusable"
+              ]
+            },
+            "message": {
+              "description": "For people; its wording may change.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "type": "object"
+    },
+    "permit": {
+      "$ref": "#/$defs/permit_fields",
+      "unevaluatedProperties": false
+    },
+    "permit_fields": {
+      "description": "The fields of a permit, open so an output can add its own; closed by each use.",
+      "properties": {
+        "class": {
+          "description": "real work, or speculative work that goes first when memory is short.",
+          "enum": [
+            "speculative",
+            "real"
+          ]
+        },
+        "consumer": {
+          "description": "Who asked for it.",
+          "type": "string"
+        },
+        "disk": {
+          "$ref": "#/$defs/bytes",
+          "description": "Bytes of disk it holds of the budget."
+        },
+        "holder": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "description": "Held by a process that keeps a lock open; freed when that process ends.",
+              "properties": {
+                "kind": {
+                  "const": "lock"
+                },
+                "pid": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "pid"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Bound to a process id and its start time; freed when no process has both.",
+              "properties": {
+                "kind": {
+                  "const": "process"
+                },
+                "pid": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "started": {
+                  "description": "Microseconds since the Unix epoch.",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "pid",
+                "started"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "id": {
+          "description": "The permit's id, for `damper release`.",
+          "pattern": "^[a-z0-9]{1,32}$",
+          "type": "string"
+        },
+        "memory": {
+          "$ref": "#/$defs/bytes",
+          "description": "Bytes of memory it holds of the budget."
+        },
+        "seq": {
+          "description": "A later permit has a larger number.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "consumer",
+        "class",
+        "memory",
+        "disk",
+        "holder",
+        "seq"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The config file damper reads, and every --json output of damper. Each output schema lives under outputs; its definitions are in $defs. A refused admit prints the refusal on standard output and exits 3.",
+  "input": {
+    "config": {
+      "additionalProperties": false,
+      "description": "~/.chrysopoet/damper/config.toml, a TOML file, shown as the JSON of its table. Every key is optional; an unknown key is refused.",
+      "properties": {
+        "disk": {
+          "description": "A size such as \"12GiB\", a percentage of the disk free now such as \"50%\", or a number of bytes. Overridden by DAMPER_DISK and --disk.",
+          "oneOf": [
+            {
+              "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+              "type": "string"
+            },
+            {
+              "minimum": 0,
+              "type": "integer"
+            }
+          ]
+        },
+        "disk_reserve": {
+          "description": "A size such as \"12GiB\", a percentage of the disk budget such as \"50%\", or a number of bytes. Overridden by DAMPER_DISK_RESERVE and --disk-reserve.",
+          "oneOf": [
+            {
+              "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+              "type": "string"
+            },
+            {
+              "minimum": 0,
+              "type": "integer"
+            }
+          ]
+        },
+        "memory": {
+          "description": "A size such as \"12GiB\", a percentage of physical memory such as \"50%\", or a number of bytes. Overridden by DAMPER_MEMORY and --memory.",
+          "oneOf": [
+            {
+              "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+              "type": "string"
+            },
+            {
+              "minimum": 0,
+              "type": "integer"
+            }
+          ]
+        },
+        "memory_reserve": {
+          "description": "A size such as \"12GiB\", a percentage of the memory budget such as \"50%\", or a number of bytes. Overridden by DAMPER_MEMORY_RESERVE and --memory-reserve.",
+          "oneOf": [
+            {
+              "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+              "type": "string"
+            },
+            {
+              "minimum": 0,
+              "type": "integer"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "outputs": {
+    "admit": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "admitted": {
+              "const": true
+            },
+            "permit": {
+              "$ref": "#/$defs/permit"
+            }
+          },
+          "required": [
+            "admitted",
+            "permit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Refused; exit code 3.",
+          "properties": {
+            "admitted": {
+              "const": false
+            },
+            "message": {
+              "type": "string"
+            },
+            "reason": {
+              "description": "Stable. Scripts match this, never the message.",
+              "enum": [
+                "too_large",
+                "memory_pressure",
+                "disk_space",
+                "memory_budget",
+                "disk_budget",
+                "reserve"
+              ]
+            },
+            "to_drop": {
+              "description": "The permits whose release would let the request in, newest first. Empty when dropping would not help.",
+              "items": {
+                "$ref": "#/$defs/permit"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "admitted",
+            "reason",
+            "message",
+            "to_drop"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "clear": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "description": "How many permits were removed.",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "type": "object"
+    },
+    "error": {
+      "$ref": "#/$defs/error"
+    },
+    "list": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "additionalProperties": false,
+          "description": "The budget in bytes on this machine now.",
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "disk_reserve": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory_reserve": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "memory_reserve",
+            "disk",
+            "disk_reserve"
+          ],
+          "type": "object"
+        },
+        "machine": {
+          "additionalProperties": false,
+          "properties": {
+            "disk_available": {
+              "$ref": "#/$defs/bytes",
+              "description": "Free disk an ordinary program may use, without the space the system could purge."
+            },
+            "memory_total": {
+              "$ref": "#/$defs/bytes"
+            },
+            "pressure": {
+              "enum": [
+                "normal",
+                "warn",
+                "critical"
+              ]
+            }
+          },
+          "required": [
+            "memory_total",
+            "pressure",
+            "disk_available"
+          ],
+          "type": "object"
+        },
+        "permits": {
+          "description": "Every live permit, oldest first.",
+          "items": {
+            "$ref": "#/$defs/permit_fields",
+            "properties": {
+              "footprint": {
+                "description": "The memory the system charges to the holding process, when it can be read.",
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/bytes"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "unevaluatedProperties": false
+          },
+          "type": "array"
+        },
+        "used": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "budget",
+        "machine",
+        "used",
+        "permits"
+      ],
+      "type": "object"
+    },
+    "release": {
+      "additionalProperties": false,
+      "properties": {
+        "released": {
+          "description": "The id of the permit removed.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "released"
+      ],
+      "type": "object"
+    }
+  },
+  "title": "damper JSON interface"
+}

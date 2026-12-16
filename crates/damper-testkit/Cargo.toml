@@ -1,0 +1,10 @@
+[package]
+name = "damper-testkit"
+description = "Test support for damper: an in-memory ledger and a fake system that fail on demand, and the contracts every ledger and system passes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+damper = { path = "../damper" }

@@ -1,0 +1,16 @@
+[package]
+name = "damper-macos"
+description = "The macOS adapter of damper: physical memory, the memory pressure level, free disk and processes, read from the kernel."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+damper = { path = "../damper" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+damper-testkit = { path = "../damper-testkit" }
