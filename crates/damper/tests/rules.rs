@@ -1,0 +1,361 @@
+//! The rules of admission, through the public interface, with the testkit's memory ledger and fake
+//! machine. Each test is named by the rule it checks.
+
+use damper::{
+    Admission, Amount, BudgetSpec, Class, Consumer, Cost, Damper, Error, Field, Permit, PermitId,
+    Pressure, Reason, Refusal, Request,
+};
+use damper_testkit::{FakeSystem, MemoryHold, MemoryLedger};
+
+const GIB: u64 = 1 << 30;
+
+/// 8 GiB of memory with 2 GiB reserved, and 10 GiB of disk with 2 GiB reserved, on the fake
+/// machine's 16 GiB and 100 GiB free.
+fn spec() -> BudgetSpec {
+    let mut spec = BudgetSpec::default();
+    spec.set(Field::Memory, Amount::Bytes(8 * GIB));
+    spec.set(Field::MemoryReserve, Amount::Bytes(2 * GIB));
+    spec.set(Field::Disk, Amount::Bytes(10 * GIB));
+    spec.set(Field::DiskReserve, Amount::Bytes(2 * GIB));
+    spec
+}
+
+struct Machine {
+    ledger: MemoryLedger,
+    system: FakeSystem,
+    damper: Damper<MemoryLedger, FakeSystem>,
+}
+
+fn machine() -> Machine {
+    let (ledger, system) = (MemoryLedger::new(), FakeSystem::new());
+    Machine {
+        damper: Damper::new(ledger.clone(), system.clone(), spec()),
+        ledger,
+        system,
+    }
+}
+
+fn request(name: &str, class: Class, memory_gib: u64) -> Request {
+    Request::new(
+        Consumer::parse(name).unwrap(),
+        class,
+        Cost::new(memory_gib * GIB, 0),
+    )
+}
+
+fn admitted(answer: Admission<Permit<MemoryHold>>) -> Permit<MemoryHold> {
+    match answer {
+        Admission::Admitted(permit) => permit,
+        Admission::Refused(refusal) => panic!("refused: {refusal:?}"),
+    }
+}
+
+fn refused<P: std::fmt::Debug>(answer: Admission<P>) -> Refusal {
+    match answer {
+        Admission::Refused(refusal) => refusal,
+        Admission::Admitted(permit) => panic!("admitted: {permit:?}"),
+    }
+}
+
+fn ids(refusal: &Refusal) -> Vec<&PermitId> {
+    refusal.to_drop.iter().map(|record| &record.id).collect()
+}
+
+fn live(m: &Machine) -> Vec<PermitId> {
+    let status = m.damper.list().unwrap();
+    status
+        .permits
+        .into_iter()
+        .map(|permit| permit.record.id)
+        .collect()
+}
+
+#[test]
+fn real_work_gets_the_reserve_and_speculation_never_does() {
+    let m = machine();
+    // Speculation may fill the budget less the reserve: 6 GiB.
+    let speculation = admitted(
+        m.damper
+            .admit(&request("prefetch", Class::Speculative, 6))
+            .unwrap(),
+    );
+    let more = refused(
+        m.damper
+            .admit(&request("prefetch", Class::Speculative, 1))
+            .unwrap(),
+    );
+    assert_eq!(more.reason, Reason::Reserve);
+    assert!(
+        more.to_drop.is_empty(),
+        "speculation never displaces speculation"
+    );
+    // Real work may use the reserve.
+    let real = admitted(m.damper.admit(&request("build", Class::Real, 2)).unwrap());
+    // Beyond the budget, real work is told to drop the speculation, and never other real work.
+    let over = refused(m.damper.admit(&request("build", Class::Real, 1)).unwrap());
+    assert_eq!(over.reason, Reason::MemoryBudget);
+    assert_eq!(ids(&over), vec![speculation.id()]);
+    assert_eq!(m.damper.list().unwrap().used.memory, 8 * GIB);
+    drop((speculation, real));
+}
+
+#[test]
+fn memory_pressure_refuses_speculation_under_warn_and_everything_under_critical() {
+    let m = machine();
+    let first = admitted(
+        m.damper
+            .admit(&request("a", Class::Speculative, 1))
+            .unwrap(),
+    );
+    let second = admitted(
+        m.damper
+            .admit(&request("b", Class::Speculative, 1))
+            .unwrap(),
+    );
+    let real = admitted(m.damper.admit(&request("c", Class::Real, 1)).unwrap());
+
+    m.system.set_pressure(Pressure::Warn);
+    let warned = refused(
+        m.damper
+            .admit(&request("d", Class::Speculative, 1))
+            .unwrap(),
+    );
+    assert_eq!(warned.reason, Reason::MemoryPressure);
+    assert!(warned.to_drop.is_empty());
+    let during_warn = admitted(m.damper.admit(&request("e", Class::Real, 1)).unwrap());
+
+    m.system.set_pressure(Pressure::Critical);
+    let critical = refused(m.damper.admit(&request("f", Class::Real, 1)).unwrap());
+    assert_eq!(critical.reason, Reason::MemoryPressure);
+    assert_eq!(
+        ids(&critical),
+        vec![second.id(), first.id()],
+        "every speculative permit, newest first"
+    );
+    m.system.set_pressure(Pressure::Normal);
+    drop((first, second, real, during_warn));
+}
+
+#[test]
+fn the_fewest_lower_class_permits_are_named_newest_first() {
+    let m = machine();
+    let held: Vec<_> = (0..3)
+        .map(|i| {
+            admitted(
+                m.damper
+                    .admit(&request(&format!("s{i}"), Class::Speculative, 2))
+                    .unwrap(),
+            )
+        })
+        .collect();
+    let one = refused(m.damper.admit(&request("r", Class::Real, 4)).unwrap());
+    assert_eq!(ids(&one), vec![held[2].id()]);
+    let two = refused(m.damper.admit(&request("r", Class::Real, 5)).unwrap());
+    assert_eq!(ids(&two), vec![held[2].id(), held[1].id()]);
+
+    // When only real work holds the budget, nothing is named.
+    let other = machine();
+    let real = admitted(other.damper.admit(&request("r1", Class::Real, 8)).unwrap());
+    let blocked = refused(other.damper.admit(&request("r2", Class::Real, 1)).unwrap());
+    assert_eq!(blocked.reason, Reason::MemoryBudget);
+    assert!(blocked.to_drop.is_empty());
+    drop((held, real));
+}
+
+#[test]
+fn what_a_consumer_reports_using_replaces_its_permits_when_larger() {
+    let m = machine();
+    let own = admitted(m.damper.admit(&request("indexer", Class::Real, 1)).unwrap());
+    // It holds 1 GiB but uses 5: 5 + 3 fits the 8 GiB budget, 6 + 3 does not.
+    let fits = request("indexer", Class::Real, 3).now(Cost::new(5 * GIB, 0));
+    let next = admitted(m.damper.admit(&fits).unwrap());
+    next.release().unwrap();
+    let over = request("indexer", Class::Real, 3).now(Cost::new(6 * GIB, 0));
+    assert_eq!(
+        refused(m.damper.admit(&over).unwrap()).reason,
+        Reason::MemoryBudget
+    );
+    // A report smaller than its permits does not shrink them: 7 GiB held, 0 reported.
+    let big = admitted(m.damper.admit(&request("indexer", Class::Real, 6)).unwrap());
+    assert_eq!(
+        refused(m.damper.admit(&request("indexer", Class::Real, 2)).unwrap()).reason,
+        Reason::MemoryBudget
+    );
+    // Another consumer's report does not count for this one.
+    drop((own, big));
+}
+
+#[test]
+fn a_request_larger_than_the_budget_or_the_free_disk_is_refused_and_a_bad_request_is_an_error() {
+    let m = machine();
+    let whole = refused(m.damper.admit(&request("a", Class::Real, 9)).unwrap());
+    assert_eq!(whole.reason, Reason::TooLarge);
+    let units = request("a", Class::Real, 3).units(3);
+    assert_eq!(
+        refused(m.damper.admit(&units).unwrap()).reason,
+        Reason::TooLarge,
+        "the cost is each unit times the units"
+    );
+    assert!(matches!(
+        m.damper.admit(&request("a", Class::Real, 1).units(0)),
+        Err(Error::InvalidRequest(_))
+    ));
+    let overflow = Request::new(
+        Consumer::parse("a").unwrap(),
+        Class::Real,
+        Cost::new(u64::MAX, 0),
+    )
+    .units(2);
+    assert!(matches!(
+        m.damper.admit(&overflow),
+        Err(Error::InvalidRequest(_))
+    ));
+
+    // Disk: a budget larger than the free disk still leaves the reserve free.
+    let mut spec = spec();
+    spec.set(Field::Disk, Amount::Bytes(200 * GIB));
+    let damper = Damper::new(MemoryLedger::new(), FakeSystem::new(), spec);
+    let disk = Request::new(
+        Consumer::parse("a").unwrap(),
+        Class::Real,
+        Cost::new(0, 99 * GIB),
+    );
+    assert_eq!(
+        refused(damper.admit(&disk).unwrap()).reason,
+        Reason::DiskSpace
+    );
+    let disk = Request::new(
+        Consumer::parse("a").unwrap(),
+        Class::Real,
+        Cost::new(0, 11 * GIB),
+    );
+    assert_eq!(
+        refused(m.damper.admit(&disk).unwrap()).reason,
+        Reason::TooLarge
+    );
+    assert!(live(&m).is_empty(), "a refusal writes nothing");
+}
+
+#[test]
+fn a_permit_bound_to_a_process_is_freed_when_the_process_ends_or_its_id_is_reused() {
+    let m = machine();
+    m.system.start_process(4242, 10);
+    let record = match m
+        .damper
+        .admit_for(&request("job", Class::Real, 1), 4242)
+        .unwrap()
+    {
+        Admission::Admitted(record) => record,
+        Admission::Refused(refusal) => panic!("{refusal:?}"),
+    };
+    assert_eq!(live(&m), vec![record.id.clone()]);
+    // The id is reused by a process that started later: the permit's process has ended.
+    m.system.start_process(4242, 11);
+    assert!(live(&m).is_empty(), "a reused process id does not keep it");
+
+    m.system.start_process(4243, 20);
+    let answer = m
+        .damper
+        .admit_for(&request("job", Class::Real, 1), 4243)
+        .unwrap();
+    assert!(matches!(answer, Admission::Admitted(_)));
+    m.system.end_process(4243);
+    assert!(live(&m).is_empty(), "an ended process does not keep it");
+
+    assert_eq!(
+        m.damper
+            .admit_for(&request("job", Class::Real, 1), 4244)
+            .unwrap_err(),
+        Error::NoSuchProcess(4244)
+    );
+}
+
+#[test]
+fn a_permit_is_freed_by_release_by_drop_by_its_holder_ending_and_by_clear() {
+    let m = machine();
+    let released = admitted(m.damper.admit(&request("a", Class::Real, 1)).unwrap());
+    let dropped = admitted(m.damper.admit(&request("b", Class::Real, 1)).unwrap());
+    let crashed = admitted(m.damper.admit(&request("c", Class::Real, 1)).unwrap());
+    let by_id = admitted(m.damper.admit(&request("d", Class::Real, 1)).unwrap());
+    assert_eq!(live(&m).len(), 4);
+
+    let id = released.id().clone();
+    released.release().unwrap();
+    assert!(!live(&m).contains(&id));
+
+    let id = dropped.id().clone();
+    drop(dropped);
+    assert!(!live(&m).contains(&id));
+
+    // The holder ends without releasing: its lock is let go, and the next call frees the permit.
+    m.ledger.crash(crashed.id());
+    assert!(!live(&m).contains(crashed.id()));
+
+    let id = by_id.id().clone();
+    m.damper.release(&id).unwrap();
+    assert_eq!(
+        m.damper.release(&id).unwrap_err(),
+        Error::NoSuchPermit(id.to_string())
+    );
+    assert!(live(&m).is_empty());
+    // Releasing a permit someone else removed is no error.
+    by_id.release().unwrap();
+
+    let kept: Vec<_> = (0..3)
+        .map(|_| admitted(m.damper.admit(&request("e", Class::Real, 1)).unwrap()))
+        .collect();
+    assert_eq!(m.damper.clear().unwrap(), 3);
+    assert!(live(&m).is_empty());
+    drop((crashed, kept));
+}
+
+#[test]
+fn list_shows_the_budget_the_machine_and_each_permit_with_its_footprint() {
+    let m = machine();
+    let permit = admitted(m.damper.admit(&request("a", Class::Real, 2)).unwrap());
+    let status = m.damper.list().unwrap();
+    assert_eq!(status.budget.memory, 8 * GIB);
+    assert_eq!(status.budget.memory_reserve, 2 * GIB);
+    assert_eq!(status.reading.memory_total, 16 * GIB);
+    assert_eq!(status.used, Cost::new(2 * GIB, 0));
+    assert_eq!(status.permits.len(), 1);
+    assert_eq!(
+        status.permits[0].footprint,
+        Some(1 << 20),
+        "the holder's footprint"
+    );
+    drop(permit);
+}
+
+#[test]
+fn a_failing_ledger_or_machine_is_an_error_and_nothing_is_admitted() {
+    let m = machine();
+    m.ledger.fail_with(Some(Error::LedgerBusy));
+    assert_eq!(
+        m.damper.admit(&request("a", Class::Real, 1)).unwrap_err(),
+        Error::LedgerBusy
+    );
+    assert_eq!(m.damper.clear().unwrap_err(), Error::LedgerBusy);
+    m.ledger.fail_with(None);
+
+    let unreadable = Error::unreadable("memory pressure", "refused");
+    m.system.fail_with(Some(unreadable.clone()));
+    assert_eq!(
+        m.damper.admit(&request("a", Class::Real, 1)).unwrap_err(),
+        unreadable
+    );
+    assert_eq!(m.damper.list().unwrap_err(), unreadable);
+    m.system.fail_with(None);
+    assert!(live(&m).is_empty());
+}
+
+#[test]
+fn a_budget_that_admits_nothing_is_an_error() {
+    let mut spec = spec();
+    spec.set(Field::MemoryReserve, Amount::Bytes(9 * GIB));
+    let damper = Damper::new(MemoryLedger::new(), FakeSystem::new(), spec);
+    assert!(matches!(
+        damper.admit(&request("a", Class::Real, 1)),
+        Err(Error::InvalidBudget(_))
+    ));
+}

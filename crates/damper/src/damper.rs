@@ -1,0 +1,231 @@
+//! The interface a caller uses: admit, release, list and clear, over a ledger and a system.
+
+use std::fmt;
+
+use crate::decide::{decide, total};
+use crate::{
+    Budget, BudgetSpec, Cost, Error, Hold, Holder, Ledger, NewPermit, PermitId, Reading, Record,
+    Refusal, Request, Session, System,
+};
+
+/// The answer to a request: a permit, or a refusal.
+#[derive(Debug)]
+pub enum Admission<P> {
+    /// Admitted: the work may start.
+    Admitted(P),
+    /// Refused: why, and what to drop first.
+    Refused(Refusal),
+}
+
+/// A permit held by this process. It stays in the ledger until it is released, dropped, or the
+/// process ends.
+pub struct Permit<H: Hold> {
+    record: Record,
+    hold: Option<H>,
+}
+
+impl<H: Hold> Permit<H> {
+    /// The permit's id.
+    pub fn id(&self) -> &PermitId {
+        &self.record.id
+    }
+
+    /// The permit as the ledger holds it.
+    pub fn record(&self) -> &Record {
+        &self.record
+    }
+
+    /// Removes the permit from the ledger. Dropping the permit does the same, and ignores an error.
+    pub fn release(mut self) -> Result<(), Error> {
+        match self.hold.take() {
+            Some(hold) => hold.release(),
+            None => Ok(()),
+        }
+    }
+}
+
+impl<H: Hold> Drop for Permit<H> {
+    fn drop(&mut self) {
+        if let Some(hold) = self.hold.take() {
+            // A drop cannot report an error. The permit is freed all the same when the process ends,
+            // since the system lets go of its lock.
+            let _ = hold.release();
+        }
+    }
+}
+
+impl<H: Hold> fmt::Debug for Permit<H> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Permit")
+            .field("record", &self.record)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The budget, the machine and every permit, as [`Damper::list`] finds them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    /// The budget in bytes, against this reading.
+    pub budget: Budget,
+    /// The machine now.
+    pub reading: Reading,
+    /// What every permit together holds.
+    pub used: Cost,
+    /// Every live permit, oldest first.
+    pub permits: Vec<PermitStatus>,
+}
+
+/// A live permit, with the memory the system charges its holder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PermitStatus {
+    /// The permit.
+    pub record: Record,
+    /// The memory the system charges to the holding process, in bytes, when it can be read.
+    pub footprint: Option<u64>,
+}
+
+/// One machine-wide budget of memory and disk, over a ledger of permits and a reading of the
+/// machine. Each call is one transaction on the ledger, and first frees the permits whose holders
+/// have ended.
+pub struct Damper<L, S> {
+    ledger: L,
+    system: S,
+    budget: BudgetSpec,
+}
+
+impl<L: Ledger, S: System> Damper<L, S> {
+    /// A damper over `ledger` and `system`, with `budget`.
+    pub fn new(ledger: L, system: S, budget: BudgetSpec) -> Damper<L, S> {
+        Damper {
+            ledger,
+            system,
+            budget,
+        }
+    }
+
+    /// Asks to start the work of `request`. An admitted permit is held by this process: it is freed
+    /// by [`Permit::release`], when it is dropped, or when the process ends.
+    pub fn admit(&self, request: &Request) -> Result<Admission<Permit<L::Hold>>, Error> {
+        let holder = Holder::Lock {
+            pid: std::process::id(),
+        };
+        Ok(match self.decide(request, holder)? {
+            Decided::Refused(refusal) => Admission::Refused(refusal),
+            Decided::Fits(mut session, permit) => {
+                let (record, hold) = session.hold(permit)?;
+                Admission::Admitted(Permit {
+                    record,
+                    hold: Some(hold),
+                })
+            }
+        })
+    }
+
+    /// Asks to start the work of `request` for the process `pid`. An admitted permit lives until it is
+    /// released by id, or the process ends. A process that reuses the id later does not keep it.
+    pub fn admit_for(&self, request: &Request, pid: u32) -> Result<Admission<Record>, Error> {
+        let info = self
+            .system
+            .find_process(pid)?
+            .ok_or(Error::NoSuchProcess(pid))?;
+        let holder = Holder::Process {
+            pid,
+            started: info.started,
+        };
+        Ok(match self.decide(request, holder)? {
+            Decided::Refused(refusal) => Admission::Refused(refusal),
+            Decided::Fits(mut session, permit) => Admission::Admitted(session.record(permit)?),
+        })
+    }
+
+    /// Removes a permit by its id, whoever holds it.
+    pub fn release(&self, id: &PermitId) -> Result<(), Error> {
+        let mut session = self.ledger.begin()?;
+        if session.remove(id)? {
+            Ok(())
+        } else {
+            Err(Error::NoSuchPermit(id.to_string()))
+        }
+    }
+
+    /// The budget, the machine and every live permit.
+    pub fn list(&self) -> Result<Status, Error> {
+        let reading = self.system.measure()?;
+        let budget = self.budget.resolve(&reading)?;
+        let mut session = self.ledger.begin()?;
+        let live = self.sweep(&mut session)?;
+        drop(session);
+        let permits = live
+            .iter()
+            .map(|record| PermitStatus {
+                footprint: self
+                    .system
+                    .find_process(record.holder.pid())
+                    .ok()
+                    .flatten()
+                    .and_then(|info| info.footprint),
+                record: record.clone(),
+            })
+            .collect();
+        Ok(Status {
+            budget,
+            reading,
+            used: total(&live),
+            permits,
+        })
+    }
+
+    /// Removes every permit, whoever holds it, including one the ledger cannot read. How many there
+    /// were.
+    pub fn clear(&self) -> Result<usize, Error> {
+        self.ledger.begin()?.clear()
+    }
+
+    /// Reads the machine, frees the permits of ended holders, and decides, keeping the transaction
+    /// open when the request fits so that the permit is written in it.
+    fn decide(&self, request: &Request, holder: Holder) -> Result<Decided<L::Session<'_>>, Error> {
+        let cost = request.cost()?;
+        let reading = self.system.measure()?;
+        let budget = self.budget.resolve(&reading)?;
+        let mut session = self.ledger.begin()?;
+        let live = self.sweep(&mut session)?;
+        if let Err(refusal) = decide(request, cost, &budget, &reading, &live) {
+            return Ok(Decided::Refused(refusal));
+        }
+        let permit = NewPermit {
+            consumer: request.consumer.clone(),
+            class: request.class,
+            cost,
+            holder,
+        };
+        Ok(Decided::Fits(session, permit))
+    }
+
+    /// Removes the permits whose holders have ended, and returns the others. A lock that no process
+    /// holds has ended; so has a process id with no process, or with a process that started at
+    /// another time. When the system cannot say, the permit is kept.
+    fn sweep(&self, session: &mut L::Session<'_>) -> Result<Vec<Record>, Error> {
+        let mut live = Vec::new();
+        for entry in session.entries()? {
+            let ended = match entry.record.holder {
+                Holder::Lock { .. } => !entry.lock_held,
+                Holder::Process { pid, started } => match self.system.find_process(pid) {
+                    Ok(None) => true,
+                    Ok(Some(info)) => info.started != started,
+                    Err(_) => false,
+                },
+            };
+            if ended {
+                session.remove(&entry.record.id)?;
+            } else {
+                live.push(entry.record);
+            }
+        }
+        Ok(live)
+    }
+}
+
+enum Decided<T> {
+    Refused(Refusal),
+    Fits(T, NewPermit),
+}

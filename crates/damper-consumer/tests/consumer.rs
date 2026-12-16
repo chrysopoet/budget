@@ -1,0 +1,142 @@
+//! damper used as another product uses it: through the library crates alone, never the command. A
+//! product composes the core with the adapters it wants, asks before each unit of work, does the
+//! work while it holds the permit, and drops what the refusal names when memory runs short.
+
+use std::path::PathBuf;
+
+use damper::{
+    Admission, Amount, BudgetSpec, Class, Consumer, Cost, Damper, Error, Field, Pressure, Reason,
+    Request,
+};
+use damper_fs::{FileLedger, Place};
+use damper_testkit::FakeSystem;
+
+const MIB: u64 = 1 << 20;
+const GIB: u64 = 1 << 30;
+
+/// A home of this test, removed when dropped.
+struct Home(PathBuf);
+
+impl Home {
+    fn new(name: &str) -> Home {
+        let dir =
+            std::env::temp_dir().join(format!("damper-consumer-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Home(dir)
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Two products share one budget through one ledger: an indexer doing real work, and a prefetcher
+/// whose work is speculative. When memory runs short, the prefetcher's permits are named to drop,
+/// and once it drops them, the indexer gets its permit.
+#[test]
+fn two_products_share_one_budget_and_speculation_gives_way() {
+    let home = Home::new("share");
+    let place = Place::for_home(&home.0);
+    let mut spec = BudgetSpec::default();
+    spec.set(Field::Memory, Amount::Bytes(4 * GIB));
+    spec.set(Field::MemoryReserve, Amount::Bytes(GIB));
+    let system = FakeSystem::new();
+    let indexer = Damper::new(place.ledger(), system.clone(), spec);
+    let prefetcher = Damper::new(
+        FileLedger::at(place.root().join("ledger")),
+        system.clone(),
+        spec,
+    );
+
+    let guess = Request::new(
+        Consumer::parse("prefetch").unwrap(),
+        Class::Speculative,
+        Cost::new(GIB, 0),
+    );
+    let mut guesses = Vec::new();
+    while let Admission::Admitted(permit) = prefetcher.admit(&guess).unwrap() {
+        guesses.push(permit);
+    }
+    assert_eq!(guesses.len(), 3, "speculation stops at the reserve");
+
+    let job = Request::new(
+        Consumer::parse("indexer").unwrap(),
+        Class::Real,
+        Cost::new(512 * MIB, 0),
+    )
+    .units(4);
+    let Admission::Refused(refusal) = indexer.admit(&job).unwrap() else {
+        panic!("2 GiB of real work does not fit beside 3 GiB of speculation in 4 GiB");
+    };
+    assert_eq!(refusal.reason, Reason::MemoryBudget);
+    assert_eq!(refusal.to_drop.len(), 1, "one guess is enough to drop");
+    assert_eq!(
+        &refusal.to_drop[0].id,
+        guesses.last().unwrap().id(),
+        "the newest guess first"
+    );
+
+    // The prefetcher drops what was named, and the indexer asks again.
+    guesses.pop().unwrap().release().unwrap();
+    let Admission::Admitted(work) = indexer.admit(&job).unwrap() else {
+        panic!("refused after the guess was dropped");
+    };
+    assert_eq!(work.record().cost.memory, 2 * GIB);
+
+    // Under memory pressure, speculation waits while real work still gets the reserve.
+    system.set_pressure(Pressure::Warn);
+    let Admission::Refused(refusal) = prefetcher.admit(&guess).unwrap() else {
+        panic!("speculation admitted under pressure");
+    };
+    assert_eq!(refusal.reason, Reason::MemoryPressure);
+    drop(work);
+    drop(guesses);
+    assert!(
+        indexer.list().unwrap().permits.is_empty(),
+        "dropping a permit frees it"
+    );
+}
+
+/// A product on macOS reads the real machine; on another system it is told so, with a constant error.
+#[test]
+fn a_product_reads_the_real_machine_where_it_is_supported() {
+    let home = Home::new("machine");
+    match damper_macos::MacSystem::new(&home.0) {
+        Ok(system) => {
+            let damper = Damper::new(
+                Place::for_home(&home.0).ledger(),
+                system,
+                BudgetSpec::default(),
+            );
+            let request = Request::new(
+                Consumer::parse("tiny").unwrap(),
+                Class::Real,
+                Cost::new(MIB, 0),
+            );
+            let status = damper.list().unwrap();
+            assert!(status.reading.memory_total > 0);
+            assert!(status.budget.memory > 0);
+            if status.reading.pressure != Pressure::Critical {
+                let Admission::Admitted(permit) = damper.admit(&request).unwrap() else {
+                    panic!("1 MiB of real work refused");
+                };
+                let listed = damper.list().unwrap();
+                assert_eq!(listed.permits.len(), 1);
+                assert!(
+                    listed.permits[0].footprint.is_some(),
+                    "this process's footprint is read"
+                );
+                permit.release().unwrap();
+            }
+        }
+        Err(error) => {
+            if cfg!(target_os = "macos") {
+                panic!("the machine could not be read: {error}");
+            }
+            assert_eq!(error, Error::UnsupportedSystem);
+        }
+    }
+}

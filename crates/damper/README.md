@@ -1,0 +1,52 @@
+# damper
+
+The core of damper: requests, the budget, the rule that admits or refuses, and `Damper`, which makes every decision. It holds no I/O and depends on nothing, and on no adapter ([ADR xnuu](../../docs/adr/2026-12-16-002606-xnuu-damper-one-machine-wide-budget-of-memory-and-disk-with-permi.md)).
+
+## Use
+
+The crate documentation's Quick start, which is the main README's, runs as a doc test. In short:
+
+```rust
+let damper = Damper::new(place.ledger(), system, spec);           // the adapters the caller takes
+let request = Request::new(Consumer::parse("indexer")?, Class::Real, Cost::new(512 << 20, 0))
+    .units(4)                                                       // the next 4 units
+    .now(Cost::new(used_memory, 0));                                // what it uses already
+match damper.admit(&request)? {
+    Admission::Admitted(permit) => { /* work; drop the permit or call permit.release() */ }
+    Admission::Refused(refusal) => { /* refusal.reason, and refusal.to_drop to release first */ }
+}
+```
+
+| `Damper` call | Does |
+|---|---|
+| `admit(request)` | A `Permit` held by this process, or a `Refusal`. The permit is freed by `release()`, by `Drop`, or when the process ends |
+| `admit_for(request, pid)` | The same for another running process, as a `Record`; freed by `release(id)` or when that process ends. `NoSuchProcess` when it is not running |
+| `release(id)` | Frees one permit, whoever holds it |
+| `list()` | The budget in bytes, the machine's reading, the memory and disk in use, and each permit with its holder's footprint |
+| `clear()` | Removes every permit, including one that cannot be read; how many there were |
+
+| Port | Is for | Adapters |
+|---|---|---|
+| `Ledger`, with `Session` and `Hold` | The permits, shared by every process, changed one decision at a time | `FileLedger` in [`damper-fs`](../damper-fs/README.md), `MemoryLedger` in [`damper-testkit`](../damper-testkit/README.md) |
+| `System` | Physical memory, memory pressure, free disk, and whether a process runs, with its start time and footprint | `MacSystem` in [`damper-macos`](../damper-macos/README.md), `FakeSystem`, and `NoSystem` here for callers that only release |
+
+## Rules
+
+- **A request** names its consumer (1 to 64 of `A-Z a-z 0-9 . _ -`), its class (`real` or `speculative`), the cost of each unit, how many units (at least 1), and what it uses now. Its cost is the units' cost, or what it uses now when that is larger than its permits. A request of 0 units, or one whose cost overflows, is `InvalidRequest`.
+- **The budget** has four settings, each a size or a percentage: `memory` (of physical memory, default 50%), `memory_reserve` (of the memory budget, 25%), `disk` (of the free disk, 10%) and `disk_reserve` (of the disk budget, 25%). A budget of 0, or a reserve above its budget, is `InvalidBudget`.
+- **The rule**, in order, gives the first reason that applies:
+
+  | Reason code | When | `to_drop` |
+  |---|---|---|
+  | `too_large` | The request alone is larger than the whole budget | empty |
+  | `memory_pressure` | Pressure is critical, or warn for speculative work | under critical, every speculative permit, newest first |
+  | `disk_space` | The free disk would fall below the disk reserve | empty |
+  | `memory_budget`, `disk_budget` | The permits and the request exceed the budget (speculation's limit is the budget less its reserve) | the fewest lower-class permits that make room, newest first |
+  | `reserve` | Speculative work would take the reserve | empty |
+
+- **A permit is live** while its holder is: a lock the holder keeps open, or a process with the same start time. A permit whose holder is gone is removed at the next decision; when the machine cannot be read, it is kept.
+- **Errors** are the cases of `Error`. They say what happened and nothing about a command line.
+
+## Test
+
+`tests/rules.rs` checks every rule with the in-memory ledger and the fake machine.
