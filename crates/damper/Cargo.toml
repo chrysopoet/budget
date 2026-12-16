@@ -9,5 +9,6 @@ publish.workspace = true
 [dependencies]
 
 [dev-dependencies]
+proptest.workspace = true
 damper-fs = { path = "../damper-fs" }
 damper-testkit = { path = "../damper-testkit" }

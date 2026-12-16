@@ -105,12 +105,16 @@ impl FileSession {
             if name.ends_with(".tmp") {
                 let _ = fs::remove_file(&path);
             } else if let Some(stem) = name.strip_suffix(".json") {
-                let text =
-                    fs::read_to_string(&path).map_err(|e| Error::unusable(path.display(), e))?;
-                let record = from_json(&text, stem).map_err(|detail| Error::LedgerCorrupt {
-                    path: path.display().to_string(),
-                    detail,
-                })?;
+                // Bytes that are not text are a corrupt record, which `clear` removes, not a
+                // file the system cannot read.
+                let bytes = fs::read(&path).map_err(|e| Error::unusable(path.display(), e))?;
+                let record = std::str::from_utf8(&bytes)
+                    .map_err(|e| e.to_string())
+                    .and_then(|text| from_json(text, stem))
+                    .map_err(|detail| Error::LedgerCorrupt {
+                        path: path.display().to_string(),
+                        detail,
+                    })?;
                 records.push(record);
             } else if let Some(stem) = name.strip_suffix(".lock") {
                 locks.push(stem.to_string());

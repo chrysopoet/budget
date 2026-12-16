@@ -12,4 +12,5 @@ serde_json.workspace = true
 toml = { version = "0.8", default-features = false, features = ["parse"] }
 
 [dev-dependencies]
+proptest.workspace = true
 damper-testkit = { path = "../damper-testkit" }
