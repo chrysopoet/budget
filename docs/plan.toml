@@ -1,0 +1,19 @@
+# What is left to do. Work, not decisions and not current state: the decisions are in docs/adr/,
+# what is built is in the README, and the open decisions are in docs/questions.toml.
+#
+# One [[item]] for each piece of work. An item is removed when its work is done, and version
+# control keeps the history. A tool checks that every name below exists.
+#
+# horizon  "next": the order of work now.  "later": designed, not started.
+# after    ids of items that come first.
+# blocked_by  ids of open questions (docs/questions.toml) that stop the item.
+# adr      ids of the ADRs the item concerns, other than those of the claims it delivers.
+# delivers "<adr id>/<claim id>" of the claims the item gives a check.
+
+[[item]]
+id = "first-adr"
+horizon = "next"
+title = "The first ADR: why damper stands alone, its interface, layout, systems and test groups"
+design = '''
+With `cr8ctl adr new`. A library with a small command, since its consumers are separate processes and the shared ledger of permits is data a person must be able to see and clear. It decides: the ports (system memory and pressure, free disk, the ledger), the domain types (a consumer's report of cost now and of N more, a priority class, admit or refuse with a constant reason, what to drop first), how a permit is freed when its process dies, the macOS adapter first and Linux and Windows as later adapters, the test groups, and claims with checks. Names no other product or organisation. Proposed by the AI model; the owner approves.
+'''
