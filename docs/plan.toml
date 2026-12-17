@@ -10,6 +10,10 @@
 # adr      ids of the ADRs the item concerns, other than those of the claims it delivers.
 # delivers "<adr id>/<claim id>" of the claims the item gives a check.
 
+# ---- goals
+
+# ---- next
+
 [[item]]
 id = "footprint-in-decision"
 horizon = "next"
@@ -38,6 +42,8 @@ adr = ["xnuu"]
 design = '''
 A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
 '''
+
+# ---- later
 
 [[item]]
 id = "linux-adapter"
