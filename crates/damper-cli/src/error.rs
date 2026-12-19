@@ -10,29 +10,7 @@ use damper::Error;
 /// The exit code of a request that damper refused to admit.
 pub const EXIT_REFUSED: u8 = 3;
 
-/// The table of error codes: one row per outcome a caller can match. It generates `code()`, the
-/// list `CODES` and the examples the tests use. Its match is exhaustive, so a variant without a row
-/// does not compile, and a row cannot be added without its example.
-macro_rules! error_codes {
-    ($( $($pat:pat_param)|+ => $code:literal, $example:expr; )*) => {
-        impl CliError {
-            /// The error's identity, as `--json` reports it. Scripts match it; it does not change.
-            pub fn code(&self) -> &'static str {
-                match self {
-                    $( $($pat)|+ => $code, )*
-                }
-            }
-        }
-
-        /// Every code `code()` returns. `damper schema` lists them.
-        pub const CODES: &[&str] = &[$($code),*];
-
-        #[cfg(test)]
-        fn examples() -> Vec<(CliError, &'static str)> {
-            vec![$( ($example, $code) ),*]
-        }
-    };
-}
+include!("../../../shared/error_codes.rs");
 
 #[derive(Debug)]
 pub enum CliError {
@@ -52,6 +30,7 @@ fn unreadable() -> Error {
 }
 
 error_codes! {
+    CliError;
     CliError::Usage(_) => "usage", CliError::Usage("x".into());
     CliError::Prompt(_) => "prompt", CliError::Prompt(io::Error::other("x"));
     CliError::NoTerminal(_) => "no_terminal", CliError::NoTerminal("--yes");
