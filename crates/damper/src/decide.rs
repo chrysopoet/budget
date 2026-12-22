@@ -78,7 +78,7 @@ pub(crate) fn total(live: &[Record]) -> Cost {
 
 /// What is held when the permits at `dropped` are gone: every other permit, with the consumer's own
 /// counted as the larger of what its permits hold and what it reports using now.
-fn used(live: &[Record], dropped: &[usize], consumer: &Consumer, now: Cost) -> Cost {
+pub(crate) fn used(live: &[Record], dropped: &[usize], consumer: &Consumer, now: Cost) -> Cost {
     let (mut others, mut own) = (Cost::ZERO, Cost::ZERO);
     for (index, record) in live.iter().enumerate() {
         if dropped.contains(&index) {
@@ -134,12 +134,7 @@ pub(crate) fn decide(
     if cost.disk > reading.disk_available.saturating_sub(budget.disk_reserve) {
         return Err(Refusal::bare(Reason::DiskSpace));
     }
-    let limit = match request.class {
-        Class::Real => whole,
-        Class::Speculative => {
-            whole.saturating_sub(Cost::new(budget.memory_reserve, budget.disk_reserve))
-        }
-    };
+    let limit = limit(request.class, budget);
     let fits = |dropped: &[usize]| {
         used(live, dropped, &request.consumer, request.now)
             .saturating_add(cost)
@@ -165,6 +160,16 @@ pub(crate) fn decide(
         }
     }
     Err(Refusal::bare(reason))
+}
+
+pub(crate) fn limit(class: Class, budget: &Budget) -> Cost {
+    let whole = Cost::new(budget.memory, budget.disk);
+    match class {
+        Class::Real => whole,
+        Class::Speculative => {
+            whole.saturating_sub(Cost::new(budget.memory_reserve, budget.disk_reserve))
+        }
+    }
 }
 
 #[cfg(test)]

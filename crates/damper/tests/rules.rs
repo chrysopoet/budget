@@ -251,6 +251,10 @@ fn a_permit_bound_to_a_process_is_freed_when_the_process_ends_or_its_id_is_reuse
     assert_eq!(live(&m), vec![record.id.clone()]);
     // The id is reused by a process that started later: the permit's process has ended.
     m.system.start_process(4242, 11);
+    let view = m.damper.inspect().unwrap();
+    assert_eq!(view.ended.memory, GIB);
+    assert_eq!(view.permits[0].footprint, damper::Footprint::Reused);
+    assert_eq!(m.damper.selection().unwrap().entries.len(), 1);
     assert!(live(&m).is_empty(), "a reused process id does not keep it");
 
     m.system.start_process(4243, 20);
@@ -260,6 +264,15 @@ fn a_permit_bound_to_a_process_is_freed_when_the_process_ends_or_its_id_is_reuse
         .unwrap();
     assert!(matches!(answer, Admission::Admitted(_)));
     m.system.end_process(4243);
+    m.system.fail_with(Some(Error::UnsupportedSystem));
+    let view = m.damper.inspect().unwrap();
+    assert_eq!(view.uncertain.memory, GIB);
+    assert_eq!(view.permits[0].footprint, damper::Footprint::LookupFailed);
+    m.system.fail_with(None);
+    assert_eq!(
+        m.damper.inspect().unwrap().permits[0].footprint,
+        damper::Footprint::Missing
+    );
     assert!(live(&m).is_empty(), "an ended process does not keep it");
 
     assert_eq!(
@@ -268,6 +281,37 @@ fn a_permit_bound_to_a_process_is_freed_when_the_process_ends_or_its_id_is_reuse
             .unwrap_err(),
         Error::NoSuchProcess(4244)
     );
+}
+
+#[test]
+fn preview_shows_both_deficits_and_does_not_reserve() {
+    let m = machine();
+    let exact = Request::new(
+        Consumer::parse("real").unwrap(),
+        Class::Real,
+        Cost::new(8 * GIB, 10 * GIB),
+    );
+    let initial = m.damper.preview(&exact).unwrap();
+    assert_eq!(initial.shortfall, Cost::ZERO);
+    assert!(initial.refusal.is_none());
+    let reviewed = m.damper.selection().unwrap();
+    assert!(reviewed.entries.is_empty());
+    let other = Request::new(
+        Consumer::parse("other").unwrap(),
+        Class::Speculative,
+        Cost::new(GIB, 2 * GIB),
+    );
+    let held = admitted(m.damper.admit(&other).unwrap());
+    assert_eq!(m.damper.clear_reviewed(&reviewed).unwrap(), None);
+    let preview = m.damper.preview(&exact).unwrap();
+    assert_eq!(preview.shortfall, other.cost().unwrap());
+    assert_eq!(preview.after_release, Cost::ZERO);
+    assert_eq!(
+        preview.refusal.unwrap(),
+        refused(m.damper.admit(&exact).unwrap())
+    );
+    held.release().unwrap();
+    admitted(m.damper.admit(&exact).unwrap()).release().unwrap();
 }
 
 #[test]

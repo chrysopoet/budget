@@ -100,6 +100,8 @@ impl BudgetArgs {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect live, ended, uncertain and unreadable permits without reclaiming them (macOS).
+    Inspect,
     /// Show the budget in bytes, the machine's memory, pressure and free disk, and every live
     /// permit. Permits whose holders have ended are freed first. macOS only for now. The budget
     /// settings come from the flags, DAMPER_<SETTING>, then ~/.chrysopoet/damper/config.toml (its
@@ -113,6 +115,9 @@ enum Command {
     /// start time: it is freed by `damper release`, or when the process ends. Sizes are bytes, or a
     /// number with B, KiB, MiB, GiB or TiB. macOS only for now.
     Admit {
+        /// Explain the current decision without reserving or reclaiming permits.
+        #[arg(long, conflicts_with = "pid")]
+        preview: bool,
         /// Who asks: 1 to 64 letters, digits, '.', '_' or '-', starting with a letter or digit.
         #[arg(long)]
         consumer: String,
@@ -151,6 +156,12 @@ enum Command {
     },
     /// Remove every permit, whoever holds it. Asks for 'permits' to be typed, unless --yes is given.
     Clear {
+        /// Print the selection and its change marker without deleting anything.
+        #[arg(long,conflicts_with_all=["yes","expect"])]
+        preview: bool,
+        /// Require the marker from clear --preview. Use with --yes for scripts.
+        #[arg(long)]
+        expect: Option<String>,
         /// Do not ask. Needed when there is no terminal to ask on.
         #[arg(long)]
         yes: bool,
@@ -311,6 +322,15 @@ fn parent_pid() -> u32 {
 
 fn run(command: Command) -> Result<Outcome, CliError> {
     match command {
+        Command::Inspect => {
+            let home = home()?;
+            let damper = Damper::new(
+                Place::for_home(&home).ledger(),
+                MacSystem::new(&home)?,
+                BudgetSpec::default(),
+            );
+            Ok(Outcome::Done(output::inspection(&damper.inspect()?)))
+        }
         Command::Schema => {
             let document = schema::document();
             Ok(Outcome::Done(Answer {
@@ -320,6 +340,7 @@ fn run(command: Command) -> Result<Outcome, CliError> {
         }
         Command::List { budget } => Ok(Outcome::Done(output::listed(&machine(&budget)?.list()?))),
         Command::Admit {
+            preview,
             consumer,
             class,
             each_memory,
@@ -344,6 +365,15 @@ fn run(command: Command) -> Result<Outcome, CliError> {
                 size(&now_disk, "--now-disk")?,
             ));
             let damper = machine(&budget)?;
+            if preview {
+                let result = damper.preview(&request)?;
+                let answer = output::preview(&result);
+                return Ok(if result.refusal.is_some() {
+                    Outcome::Refused(answer)
+                } else {
+                    Outcome::Done(answer)
+                });
+            }
             Ok(
                 match damper.admit_for(&request, pid.unwrap_or_else(parent_pid))? {
                     Admission::Admitted(record) => Outcome::Done(output::admitted(&record)),
@@ -356,18 +386,35 @@ fn run(command: Command) -> Result<Outcome, CliError> {
             ledger_only()?.release(&permit)?;
             Ok(Outcome::Done(output::released(permit.as_str())))
         }
-        Command::Clear { yes } => {
+        Command::Clear {
+            yes,
+            preview,
+            expect,
+        } => {
             let damper = ledger_only()?;
+            let reviewed = damper.selection()?;
+            let (answer, marker) = output::selection(&reviewed);
+            if preview {
+                return Ok(Outcome::Done(answer));
+            }
+            let changed = || {
+                Error::InvalidRequest("permits changed, run damper clear --preview again".into())
+            };
+            if expect.is_some_and(|expected| expected != marker) {
+                return Err(changed().into());
+            }
             if !yes {
                 if !interactive() {
                     return Err(CliError::NoTerminal("--yes"));
                 }
+                io::stderr().write_all(answer.text.as_bytes())?;
                 let typed = prompt::confirm_clear(&mut io::stdin().lock(), &mut io::stderr())?;
                 if !typed {
                     return Err(CliError::NotConfirmed);
                 }
             }
-            Ok(Outcome::Done(output::cleared(damper.clear()?)))
+            let removed = damper.clear_reviewed(&reviewed)?.ok_or_else(changed)?;
+            Ok(Outcome::Done(output::cleared(removed)))
         }
     }
 }

@@ -14,6 +14,33 @@ use damper_testkit::{ledger_contract, FakeSystem};
 
 const GIB: u64 = 1 << 30;
 
+#[test]
+fn inspection_preserves_unreadable_records_and_interrupted_writes() {
+    let dir = Scratch::new("inspect");
+    let permits = dir.0.join("permits");
+    std::fs::create_dir(&permits).unwrap();
+    let damper = Damper::new(
+        FileLedger::at(&dir.0),
+        FakeSystem::new(),
+        BudgetSpec::default(),
+    );
+    let path = permits.join("bad.json");
+    let pending = permits.join("old.tmp");
+    std::fs::write(&path, [255]).unwrap();
+    std::fs::write(&pending, "pending").unwrap();
+    let reviewed = damper.selection().unwrap();
+    assert_eq!(damper.inspect().unwrap().unreadable, ["bad.json"]);
+    assert_eq!(std::fs::read(&path).unwrap(), [255]);
+    assert_eq!(std::fs::read(&pending).unwrap(), b"pending");
+    std::fs::write(&path, "changed").unwrap();
+    assert_eq!(damper.clear_reviewed(&reviewed).unwrap(), None);
+    assert_eq!(std::fs::read(&path).unwrap(), b"changed");
+    assert_eq!(
+        damper.clear_reviewed(&damper.selection().unwrap()).unwrap(),
+        Some(1)
+    );
+}
+
 /// The variable that tells a re-run of this test binary to act as the holding process.
 const CHILD: &str = "DAMPER_FS_TEST_HOLD_IN";
 
