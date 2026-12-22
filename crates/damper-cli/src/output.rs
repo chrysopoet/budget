@@ -156,6 +156,130 @@ pub fn refused(refusal: &Refusal) -> Answer {
     }
 }
 
+fn cost(cost: damper::Cost) -> Json {
+    json!({"memory":cost.memory,"disk":cost.disk})
+}
+
+pub fn selection(selection: &damper::Selection) -> (Answer, String) {
+    use std::hash::{Hash, Hasher};
+    let permits: Vec<_> = selection
+        .entries
+        .iter()
+        .map(|entry| permit_json(&entry.record))
+        .collect();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    permits.hash(&mut hasher);
+    selection.unreadable.hash(&mut hasher);
+    let marker = format!("{:016x}", hasher.finish());
+    let unreadable: Vec<_> = selection.unreadable.iter().map(|(name, _)| name).collect();
+    let json = json!({"marker":marker,"permits":permits,"unreadable":unreadable});
+    let mut text = format!("Clear selection {marker}\n");
+    for entry in &selection.entries {
+        let _ = writeln!(
+            text,
+            "{} {:?}",
+            permit_line(&entry.record),
+            entry.record.holder
+        );
+    }
+    for name in unreadable {
+        let _ = writeln!(text, "unreadable {name:?}");
+    }
+    (Answer { text, json }, marker)
+}
+
+pub fn inspection(view: &damper::Inspection) -> Answer {
+    use damper::{Footprint, Life};
+    let mut text = String::new();
+    let permits: Vec<_> = view
+        .permits
+        .iter()
+        .map(|p| {
+            let life = match p.life {
+                Life::Live => "live",
+                Life::Ended => "ended",
+                Life::Uncertain => "uncertain",
+            };
+            let (reason, bytes) = match p.footprint {
+                Footprint::Bytes(n) => ("measured", Some(n)),
+                Footprint::Unsupported => ("unsupported", None),
+                Footprint::LookupFailed => ("lookup_failed", None),
+                Footprint::Missing => ("missing", None),
+                Footprint::Reused => ("reused", None),
+                Footprint::Released => ("released", None),
+            };
+            let _ = writeln!(
+                text,
+                "{life} {} {reason} {}",
+                permit_line(&p.record),
+                bytes.map(size).unwrap_or_default()
+            );
+            json!({"permit":permit_json(&p.record),"state":life,"reading":reason,"footprint":bytes})
+        })
+        .collect();
+    for (name, total) in [
+        ("live", view.live),
+        ("ended", view.ended),
+        ("uncertain", view.uncertain),
+    ] {
+        let _ = writeln!(
+            text,
+            "{name}: {} memory, {} disk",
+            size(total.memory),
+            size(total.disk)
+        );
+    }
+    for name in &view.unreadable {
+        let _ = writeln!(
+            text,
+            "unreadable {name:?}: restore the record or review damper clear --preview"
+        );
+    }
+    Answer {
+        text,
+        json: json!({"permits":permits,"live":cost(view.live),"ended":cost(view.ended),"uncertain":cost(view.uncertain),"unreadable":view.unreadable}),
+    }
+}
+
+pub fn preview(p: &damper::Preview) -> Answer {
+    let settings: Json = damper::Field::ALL
+        .into_iter()
+        .map(|field| {
+            (
+                field.key().to_string(),
+                json!(p.settings.get(field).to_string()),
+            )
+        })
+        .collect();
+    let json = json!({
+        "fits":p.refusal.is_none(),"settings":settings,
+        "budget":{"memory":p.budget.memory,"disk":p.budget.disk,"memory_reserve":p.budget.memory_reserve,"disk_reserve":p.budget.disk_reserve},
+        "pressure":p.reading.pressure.as_str(),"disk_available":p.reading.disk_available,
+        "committed":cost(p.committed),"additional":cost(p.additional),"shortfall":cost(p.shortfall),
+        "disk_space_shortfall":p.disk_space_shortfall,"after_release":cost(p.after_release),
+        "refusal":p.refusal.as_ref().map(|r|refused(r).json)
+    });
+    let mut text = p.refusal.as_ref().map_or_else(
+        || "fits now, no permit reserved\n".to_string(),
+        |r| refused(r).text,
+    );
+    let _ = writeln!(
+        text,
+        "settings {settings}, resolved bytes {}",
+        json["budget"]
+    );
+    for key in ["committed", "additional", "shortfall", "after_release"] {
+        let _ = writeln!(text, "{key} {}", json[key]);
+    }
+    let _ = writeln!(
+        text,
+        "free disk shortfall {}, pressure {}",
+        size(p.disk_space_shortfall),
+        p.reading.pressure.as_str()
+    );
+    Answer { text, json }
+}
+
 pub fn released(id: &str) -> Answer {
     Answer {
         text: format!("released permit {id}\n"),

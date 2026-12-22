@@ -141,6 +141,20 @@ mod mac {
         if c_pid <= 0 {
             return Ok(None);
         }
+        let Some(started) = start(c_pid)? else {
+            return Ok(None);
+        };
+        let bytes = footprint(c_pid);
+        let Some(current) = start(c_pid)? else {
+            return Ok(None);
+        };
+        Ok(Some(ProcessInfo {
+            started: current,
+            footprint: if started == current { bytes } else { None },
+        }))
+    }
+
+    fn start(c_pid: i32) -> Result<Option<u64>, Error> {
         let mut info = MaybeUninit::<libc::proc_bsdinfo>::zeroed();
         let size = size_of::<libc::proc_bsdinfo>() as i32;
         // SAFETY: `info` is writable storage of `size` bytes for the flavour asked for.
@@ -159,7 +173,7 @@ mod mac {
                 Some(libc::ESRCH) => Ok(None),
                 // A process that ended between the call and its answer gives no error and no bytes.
                 Some(0) | None if written <= 0 => Ok(None),
-                _ => Err(Error::unreadable(format!("process {pid}"), error)),
+                _ => Err(Error::unreadable(format!("process {c_pid}"), error)),
             };
         }
         // SAFETY: `proc_pidinfo` wrote all `size` bytes.
@@ -167,13 +181,11 @@ mod mac {
         if info.pbi_status == libc::SZOMB {
             return Ok(None);
         }
-        Ok(Some(ProcessInfo {
-            started: info
-                .pbi_start_tvsec
+        Ok(Some(
+            info.pbi_start_tvsec
                 .saturating_mul(1_000_000)
                 .saturating_add(info.pbi_start_tvusec),
-            footprint: footprint(c_pid),
-        }))
+        ))
     }
 
     /// The memory the system charges to a process. Another user's process cannot be read.

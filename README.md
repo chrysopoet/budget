@@ -2,7 +2,7 @@
 
 Resource budget. Decides whether the next piece of work may start on this machine, within one budget of memory and disk shared by every program that asks, and says what to drop first.
 
-Part of the [chrysopoet](https://github.com/chrysopoet) family. Stage: not started.
+Part of the [chrysopoet](https://github.com/chrysopoet) family. The library and CLI are implemented. No release stage has been assigned.
 
 ## Why damper
 
@@ -60,10 +60,24 @@ fn main() -> Result<(), damper::Error> {
 From a shell, on macOS, a permit is held for the shell until it is released or the shell ends:
 
 ```sh
-damper list                                            # the budget, the machine and every permit
-damper admit --consumer indexer --each-memory 512MiB   # "admitted: ID ...", or a refusal (exit 3)
-damper release "$(damper list | awk '$2 == "indexer" { print $1 }')"
+damper inspect
+if answer=$(damper admit --pid "$$" --consumer indexer --each-memory 512MiB); then
+    printf '%s\n' "$answer"
+    id=$(printf '%s\n' "$answer" | awk 'NR == 1 {print $2}')
+    trap 'damper release "$id"' EXIT
+    # Do the work here.
+else
+    status=$?
+    printf '%s\n' "$answer" >&2
+    exit "$status"
+fi
 ```
+
+Exit 3 means no permit. Check the refusal, release any suggested permits only once their work ends, then retry. Without `--pid`, the parent process holds the permit. A short-lived wrapper can end too early. The library's `admit` holds a lock until release, drop or process exit. Use `admit_for` for another process.
+
+On macOS, `inspect` leaves records intact. Admission and `list` reclaim ended permits and count uncertain ones. Footprint describes an observed process, separate from its estimate. Lock records have no stored start time. For a budget explanation add `--preview` to an admission without `--pid`. The real request checks again.
+
+Restore unreadable records from backup or review **every** permit with `damper clear --preview --json`. To remove the entire reviewed set use `damper clear --yes --expect MARKER`. A changed selection requires fresh review. Plain `--yes` accepts the current set. Release and clear also work without macOS machine readings.
 
 ## Explore further
 

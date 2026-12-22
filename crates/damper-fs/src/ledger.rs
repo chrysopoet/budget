@@ -9,7 +9,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use damper::{
-    Class, Consumer, Cost, Entry, Error, Hold, Holder, Ledger, NewPermit, PermitId, Record, Session,
+    Class, Consumer, Cost, Entry, Error, Hold, Holder, Ledger, NewPermit, PermitId, Record,
+    Selection, Session,
 };
 use serde_json::{json, Value as Json};
 
@@ -90,6 +91,13 @@ impl FileSession {
     /// Every permit, oldest first, with the names of the lock files found. Removes the temporary
     /// files of writers that died: every write happens under the ledger's lock, so none is in use.
     fn read(&self) -> Result<(Vec<Record>, Vec<String>), Error> {
+        self.scan(None)
+    }
+
+    fn scan(
+        &self,
+        mut refused: Option<&mut Vec<(String, u64)>>,
+    ) -> Result<(Vec<Record>, Vec<String>), Error> {
         let unusable = |e: io::Error| Error::unusable(self.permits.display(), e);
         let mut records = Vec::new();
         let mut locks = Vec::new();
@@ -102,7 +110,7 @@ impl FileSession {
             else {
                 continue;
             };
-            if name.ends_with(".tmp") {
+            if name.ends_with(".tmp") && refused.is_none() {
                 let _ = fs::remove_file(&path);
             } else if let Some(stem) = name.strip_suffix(".json") {
                 // Bytes that are not text are a corrupt record, which `clear` removes, not a
@@ -114,8 +122,16 @@ impl FileSession {
                     .map_err(|detail| Error::LedgerCorrupt {
                         path: path.display().to_string(),
                         detail,
-                    })?;
-                records.push(record);
+                    });
+                match (record, refused.as_deref_mut()) {
+                    (Ok(record), _) => records.push(record),
+                    (Err(error), None) => return Err(error),
+                    (Err(_), Some(bad)) => {
+                        let mut marker = std::collections::hash_map::DefaultHasher::new();
+                        marker.write(&bytes);
+                        bad.push((name, marker.finish()));
+                    }
+                }
             } else if let Some(stem) = name.strip_suffix(".lock") {
                 locks.push(stem.to_string());
             }
@@ -156,6 +172,22 @@ impl FileSession {
 
 impl Session for FileSession {
     type Hold = FileHold;
+
+    fn inspect(&mut self) -> Result<Selection, Error> {
+        let mut unreadable = Vec::new();
+        let (records, _) = self.scan(Some(&mut unreadable))?;
+        unreadable.sort();
+        let mut entries = Vec::new();
+        for record in records {
+            let lock_held = matches!(record.holder, Holder::Lock { .. })
+                && lock_is_held(&self.lock_path(record.id.as_str()))?;
+            entries.push(Entry { record, lock_held });
+        }
+        Ok(Selection {
+            entries,
+            unreadable,
+        })
+    }
 
     fn entries(&mut self) -> Result<Vec<Entry>, Error> {
         let (records, locks) = self.read()?;
@@ -255,7 +287,7 @@ impl Session for FileSession {
             if name.ends_with(".json") {
                 fs::remove_file(&path).map_err(|e| Error::unusable(path.display(), e))?;
                 count += 1;
-            } else {
+            } else if name.ends_with(".lock") || name.ends_with(".tmp") {
                 // A lock file held open on Windows stays until its holder lets go; `entries` removes
                 // it then.
                 let _ = fs::remove_file(&path);

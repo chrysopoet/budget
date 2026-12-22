@@ -85,8 +85,7 @@ pub struct PermitStatus {
 }
 
 /// One machine-wide budget of memory and disk, over a ledger of permits and a reading of the
-/// machine. Each call is one transaction on the ledger, and first frees the permits whose holders
-/// have ended.
+/// machine. Admission and list reclaim ended permits. Inspection and previews leave them intact.
 pub struct Damper<L, S> {
     ledger: L,
     system: S,
@@ -148,6 +147,35 @@ impl<L: Ledger, S: System> Damper<L, S> {
         }
     }
 
+    /// Review every record without reclaiming permits.
+    pub fn selection(&self) -> Result<crate::Selection, Error> {
+        self.ledger.begin()?.inspect()
+    }
+
+    /// Clear only the reviewed selection, or return None if it changed.
+    pub fn clear_reviewed(&self, reviewed: &crate::Selection) -> Result<Option<usize>, Error> {
+        let mut session = self.ledger.begin()?;
+        if &session.inspect()? != reviewed {
+            return Ok(None);
+        }
+        session.clear().map(Some)
+    }
+
+    /// Inspect holders without reclaiming permits.
+    pub fn inspect(&self) -> Result<crate::Inspection, Error> {
+        Ok(crate::Inspection::read(&self.system, self.selection()?))
+    }
+
+    /// Test the current budget without creating a permit or reclaiming ended ones.
+    pub fn preview(&self, request: &Request) -> Result<crate::Preview, Error> {
+        crate::Preview::build(
+            self.budget,
+            self.system.measure()?,
+            self.inspect()?,
+            request,
+        )
+    }
+
     /// The budget, the machine and every live permit.
     pub fn list(&self) -> Result<Status, Error> {
         let reading = self.system.measure()?;
@@ -163,6 +191,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
                     .find_process(record.holder.pid())
                     .ok()
                     .flatten()
+                    .filter(|info| !matches!(record.holder,Holder::Process{started,..} if started!=info.started))
                     .and_then(|info| info.footprint),
                 record: record.clone(),
             })

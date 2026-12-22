@@ -164,6 +164,23 @@ fn this_pid() -> String {
 #[test]
 fn list_admit_and_release_print_json_that_matches_the_schema() {
     let machine = Machine::new("admit");
+    let preview = json_out(
+        &machine.run(&[
+            "admit",
+            "--preview",
+            "--consumer",
+            "indexer",
+            "--each-memory",
+            "1MiB",
+            "--json",
+        ]),
+        0,
+        "admit_preview",
+    );
+    assert_eq!(preview["additional"]["memory"], 1 << 20);
+    assert_eq!(preview["fits"], true);
+    let inspected = json_out(&machine.run(&["inspect", "--json"]), 0, "inspect");
+    assert_eq!(inspected["permits"], Json::Array(vec![]));
     let listed = json_out(&machine.run(&["list", "--json"]), 0, "list");
     assert_eq!(listed["permits"], Json::Array(vec![]));
     assert!(listed["machine"]["memory_total"].as_u64().unwrap() > 0);
@@ -292,6 +309,12 @@ fn another_system_is_reported_as_unsupported() {
 #[test]
 fn release_and_clear_work_on_the_ledger_alone() {
     let machine = Machine::new("ledger");
+    let selection = json_out(
+        &machine.run(&["clear", "--preview", "--json"]),
+        0,
+        "clear_preview",
+    );
+    let marker = selection["marker"].as_str().unwrap();
     let library = machine.library();
     let request = Request::new(
         Consumer::parse("held").unwrap(),
@@ -301,6 +324,12 @@ fn release_and_clear_work_on_the_ledger_alone() {
     let Admission::Admitted(first) = library.admit(&request).unwrap() else {
         panic!("refused")
     };
+    json_error(
+        &machine.run(&["clear", "--yes", "--expect", marker, "--json"]),
+        2,
+        "invalid_request",
+    );
+    assert_eq!(library.selection().unwrap().entries.len(), 1);
     let Admission::Admitted(_second) = library.admit(&request).unwrap() else {
         panic!("refused")
     };

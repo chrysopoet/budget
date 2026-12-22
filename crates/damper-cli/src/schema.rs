@@ -45,7 +45,7 @@ fn config() -> Json {
 pub fn document() -> Json {
     let classes: Vec<&str> = Class::ALL.iter().map(|class| class.as_str()).collect();
     let reasons: Vec<&str> = Reason::ALL.iter().map(|reason| reason.code()).collect();
-    json!({
+    let mut document = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "damper JSON interface",
         "description": "The config file damper reads, and every --json output of damper. Each output schema lives under outputs; its definitions are in $defs. A refused admit prints the refusal on standard output and exits 3.",
@@ -121,5 +121,30 @@ pub fn document() -> Json {
                 "properties": { "removed": { "type": "integer", "minimum": 0, "description": "How many permits were removed." } } },
             "error": { "$ref": "#/$defs/error" },
         },
-    })
+    });
+    let list = &document["outputs"]["list"]["properties"];
+    let cost = &list["used"];
+    let unreadable = json!({"type":"array","items":{"type":"string"}});
+    let inspect = json!({"type":"object","additionalProperties":false,
+        "required":["live","ended","uncertain","unreadable","permits"],
+        "properties":{"live":cost,"ended":cost,"uncertain":cost,"unreadable":unreadable,
+            "permits":{"type":"array","items":{"type":"object","additionalProperties":false,
+                "required":["permit","state","reading","footprint"],
+                "properties":{"permit":{"$ref":"#/$defs/permit"},"state":{"enum":["live","ended","uncertain"]},
+                    "reading":{"enum":["measured","unsupported","lookup_failed","missing","reused","released"]},
+                    "footprint":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/bytes"}]}}}}}});
+    let preview = json!({"type":"object","additionalProperties":false,
+        "required":["fits","settings","budget","pressure","disk_available","committed","additional","shortfall","disk_space_shortfall","after_release","refusal"],
+        "properties":{"fits":{"type":"boolean"},"settings":config(),"budget":list["budget"],
+            "pressure":list["machine"]["properties"]["pressure"],"disk_available":{"$ref":"#/$defs/bytes"},
+            "committed":cost,"additional":cost,"shortfall":cost,"after_release":cost,
+            "disk_space_shortfall":{"$ref":"#/$defs/bytes"},
+            "refusal":{"oneOf":[{"type":"null"},document["outputs"]["admit"]["oneOf"][1]]}}});
+    document["outputs"]["inspect"] = inspect;
+    document["outputs"]["admit_preview"] = preview;
+    document["outputs"]["clear_preview"] = json!({"type":"object","additionalProperties":false,
+        "required":["marker","permits","unreadable"],"properties":{
+            "marker":{"type":"string","pattern":"^[a-f0-9]{16}$"},"unreadable":unreadable,
+            "permits":{"type":"array","items":{"$ref":"#/$defs/permit"}}}});
+    document
 }

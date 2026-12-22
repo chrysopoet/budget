@@ -119,6 +119,15 @@ pub trait Ledger {
     fn begin(&self) -> Result<Self::Session<'_>, Error>;
 }
 
+/// The complete selection for inspection or conditional clearing.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Selection {
+    /// Readable permits, oldest first.
+    pub entries: Vec<Entry>,
+    /// Unreadable file names and change markers. Never interpret a marker as a permit id.
+    pub unreadable: Vec<(String, u64)>,
+}
+
 /// A transaction on the ledger: every change it makes, and every entry it reads, are seen by no one
 /// else until it ends.
 pub trait Session {
@@ -127,6 +136,14 @@ pub trait Session {
 
     /// Every permit in the ledger, oldest first.
     fn entries(&mut self) -> Result<Vec<Entry>, Error>;
+
+    /// Read every permit without cleanup. Adapters whose entries perform maintenance must override.
+    fn inspect(&mut self) -> Result<Selection, Error> {
+        Ok(Selection {
+            entries: self.entries()?,
+            unreadable: Vec::new(),
+        })
+    }
 
     /// Writes a permit held by a lock of this process, and returns the lock. `permit.holder` must be
     /// [`Holder::Lock`].

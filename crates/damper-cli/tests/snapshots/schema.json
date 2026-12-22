@@ -262,6 +262,233 @@
         }
       ]
     },
+    "admit_preview": {
+      "additionalProperties": false,
+      "properties": {
+        "additional": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        },
+        "after_release": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        },
+        "budget": {
+          "additionalProperties": false,
+          "description": "The budget in bytes on this machine now.",
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "disk_reserve": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory_reserve": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "memory_reserve",
+            "disk",
+            "disk_reserve"
+          ],
+          "type": "object"
+        },
+        "committed": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        },
+        "disk_available": {
+          "$ref": "#/$defs/bytes"
+        },
+        "disk_space_shortfall": {
+          "$ref": "#/$defs/bytes"
+        },
+        "fits": {
+          "type": "boolean"
+        },
+        "pressure": {
+          "enum": [
+            "normal",
+            "warn",
+            "critical"
+          ]
+        },
+        "refusal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Refused; exit code 3.",
+              "properties": {
+                "admitted": {
+                  "const": false
+                },
+                "message": {
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "Stable. Scripts match this, never the message.",
+                  "enum": [
+                    "too_large",
+                    "memory_pressure",
+                    "disk_space",
+                    "memory_budget",
+                    "disk_budget",
+                    "reserve"
+                  ]
+                },
+                "to_drop": {
+                  "description": "The permits whose release would let the request in, newest first. Empty when dropping would not help.",
+                  "items": {
+                    "$ref": "#/$defs/permit"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "admitted",
+                "reason",
+                "message",
+                "to_drop"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "settings": {
+          "additionalProperties": false,
+          "description": "~/.chrysopoet/damper/config.toml, a TOML file, shown as the JSON of its table. Every key is optional; an unknown key is refused.",
+          "properties": {
+            "disk": {
+              "description": "A size such as \"12GiB\", a percentage of the disk free now such as \"50%\", or a number of bytes. Overridden by DAMPER_DISK and --disk.",
+              "oneOf": [
+                {
+                  "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "disk_reserve": {
+              "description": "A size such as \"12GiB\", a percentage of the disk budget such as \"50%\", or a number of bytes. Overridden by DAMPER_DISK_RESERVE and --disk-reserve.",
+              "oneOf": [
+                {
+                  "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "memory": {
+              "description": "A size such as \"12GiB\", a percentage of physical memory such as \"50%\", or a number of bytes. Overridden by DAMPER_MEMORY and --memory.",
+              "oneOf": [
+                {
+                  "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            },
+            "memory_reserve": {
+              "description": "A size such as \"12GiB\", a percentage of the memory budget such as \"50%\", or a number of bytes. Overridden by DAMPER_MEMORY_RESERVE and --memory-reserve.",
+              "oneOf": [
+                {
+                  "pattern": "^\\s*(\\+?[0-9]+\\s*(B|KiB|MiB|GiB|TiB)?|\\+?0*(100|[0-9]{1,2})\\s*%)\\s*$",
+                  "type": "string"
+                },
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "shortfall": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "fits",
+        "settings",
+        "budget",
+        "pressure",
+        "disk_available",
+        "committed",
+        "additional",
+        "shortfall",
+        "disk_space_shortfall",
+        "after_release",
+        "refusal"
+      ],
+      "type": "object"
+    },
     "clear": {
       "additionalProperties": false,
       "properties": {
@@ -276,8 +503,147 @@
       ],
       "type": "object"
     },
+    "clear_preview": {
+      "additionalProperties": false,
+      "properties": {
+        "marker": {
+          "pattern": "^[a-f0-9]{16}$",
+          "type": "string"
+        },
+        "permits": {
+          "items": {
+            "$ref": "#/$defs/permit"
+          },
+          "type": "array"
+        },
+        "unreadable": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "marker",
+        "permits",
+        "unreadable"
+      ],
+      "type": "object"
+    },
     "error": {
       "$ref": "#/$defs/error"
+    },
+    "inspect": {
+      "additionalProperties": false,
+      "properties": {
+        "ended": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        },
+        "live": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        },
+        "permits": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "footprint": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/bytes"
+                  }
+                ]
+              },
+              "permit": {
+                "$ref": "#/$defs/permit"
+              },
+              "reading": {
+                "enum": [
+                  "measured",
+                  "unsupported",
+                  "lookup_failed",
+                  "missing",
+                  "reused",
+                  "released"
+                ]
+              },
+              "state": {
+                "enum": [
+                  "live",
+                  "ended",
+                  "uncertain"
+                ]
+              }
+            },
+            "required": [
+              "permit",
+              "state",
+              "reading",
+              "footprint"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "uncertain": {
+          "additionalProperties": false,
+          "properties": {
+            "disk": {
+              "$ref": "#/$defs/bytes"
+            },
+            "memory": {
+              "$ref": "#/$defs/bytes"
+            }
+          },
+          "required": [
+            "memory",
+            "disk"
+          ],
+          "type": "object"
+        },
+        "unreadable": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "live",
+        "ended",
+        "uncertain",
+        "unreadable",
+        "permits"
+      ],
+      "type": "object"
     },
     "list": {
       "additionalProperties": false,
