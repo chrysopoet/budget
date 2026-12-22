@@ -43,6 +43,15 @@ design = '''
 A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
 '''
 
+[[item]]
+id = "clear-preview"
+horizon = "next"
+title = "Bind a clear to the permits the operator reviewed"
+adr = ["xnuu"]
+design = '''
+Clear currently removes every permit including unreadable records. Preview the actual IDs, holders, estimates and unreadable entries without sweeping. Recheck under the ledger transaction and refuse a changed selection. Test a new admission during confirmation, cancellation and non-interactive use.
+'''
+
 # ---- later
 
 [[item]]
@@ -62,4 +71,42 @@ after = ["linux-adapter"]
 adr = ["xnuu"]
 design = '''
 Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.
+'''
+
+[[item]]
+id = "inspect-ledger"
+horizon = "later"
+title = "Distinguish inspection from reclaiming stale permits"
+adr = ["xnuu"]
+design = '''
+List currently calls sweep. Offer non-mutating inspection of live, ended, uncertain and unreadable holders and separate the reported totals. Document when normal admission reclaims entries. Verify unchanged ledger bytes and an actionable recovery path for a corrupt record.
+'''
+
+[[item]]
+id = "holder-reading"
+horizon = "later"
+title = "Keep measured footprint separate from permit identity"
+after = ["inspect-ledger"]
+adr = ["xnuu"]
+design = '''
+Show why a footprint is unavailable instead of collapsing lookup errors, missing processes and unsupported readings into one null. Recheck the process start identity where available before attributing a reading. Test PID reuse and exit during inspection without changing admission policy.
+'''
+
+[[item]]
+id = "admission-preview"
+horizon = "later"
+title = "Explain whether a request would fit without reserving it"
+after = ["inspect-ledger"]
+adr = ["xnuu"]
+design = '''
+Expose each resolved override, reserve, committed cost, additional request and shortfall through the existing decision logic. Show suggested release effects without making a permit. Test boundary amounts, simultaneous memory and disk pressure and a changed ledger before actual admission.
+'''
+
+[[item]]
+id = "permit-guide"
+horizon = "later"
+title = "Teach callers when a permit is released"
+adr = ["xnuu"]
+design = '''
+Show a shell and a library lifecycle including explicit holder selection, release, refusal exit 3, retry and cleanup. Explain parent process lifetime and current platform support. Test examples against an isolated ledger and distinguish implemented behavior from the unassigned stage.
 '''
