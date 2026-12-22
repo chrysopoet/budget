@@ -24,16 +24,6 @@ Today a consumer's own report replaces its permits when larger, and each holder'
 '''
 
 [[item]]
-id = "disk-per-volume"
-horizon = "next"
-title = "A disk budget per volume, named by the request"
-after = ["footprint-in-decision"]
-adr = ["xnuu"]
-design = '''
-A request names the path its work writes under; the system port reads that path's volume, and the ledger keeps one disk total per volume. Today every request is budgeted against the home volume. Rewrites ADR xnuu in place.
-'''
-
-[[item]]
 id = "wait-for-room"
 horizon = "next"
 title = "Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit"
@@ -41,6 +31,16 @@ after = ["footprint-in-decision"]
 adr = ["xnuu"]
 design = '''
 A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
+'''
+
+[[item]]
+id = "disk-per-volume"
+horizon = "next"
+title = "A disk budget per volume, named by the request"
+after = ["footprint-in-decision"]
+adr = ["xnuu"]
+design = '''
+A request names the path its work writes under; the system port reads that path's volume, and the ledger keeps one disk total per volume. Today every request is budgeted against the home volume. Rewrites ADR xnuu in place.
 '''
 
 # ---- later
