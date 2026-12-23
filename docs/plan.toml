@@ -46,12 +46,29 @@ A request names the path its work writes under; the system port reads that path'
 # ---- later
 
 [[item]]
+id = "compounder-resources"
+horizon = "later"
+title = "Admit bounded operations under shared memory and disk limits"
+design = '''
+Accept proposed footprints and return admission, wait or refusal to the host. Replay contention and cancellation. Verify a deferred operation holds no leaked reservation and a planner cannot override refusal. Exercise this optional adapter with a fixture for the Chrysopoet compounder-resources comparison.
+'''
+
+[[item]]
 id = "admission-replay"
 horizon = "later"
 title = "Replay model, build and branch admission under pressure"
 after = ["footprint-in-decision"]
 design = '''
 Replay the same peak traces with a slow build and an idle model. Check that shared pages count once and a queued job eventually starts within the common budget.
+'''
+
+[[item]]
+id = "admission-observations"
+horizon = "later"
+title = "Explain the difference between a feasible forecast and actual admission"
+after = ["admission-replay"]
+design = '''
+Capture queue, admit, refuse and release intervals for model, index and compiler requests under a common budget. Reconcile a late child exit and a withdrawn reservation. A low simulated cost never creates a permit. Replay denied and deferred operations without changing live state.
 '''
 
 [[item]]
@@ -80,14 +97,6 @@ after = ["linux-adapter"]
 adr = ["xnuu"]
 design = '''
 Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.
-'''
-
-[[item]]
-id = "compounder-resources"
-horizon = "later"
-title = "Admit bounded operations under shared memory and disk limits"
-design = '''
-Accept proposed footprints and return admission, wait or refusal to the host. Replay contention and cancellation. Verify a deferred operation holds no leaked reservation and a planner cannot override refusal. Exercise this optional adapter with a fixture for the Chrysopoet compounder-resources comparison.
 '''
 
 [[item]]
