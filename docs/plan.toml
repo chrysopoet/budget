@@ -46,6 +46,15 @@ A request names the path its work writes under; the system port reads that path'
 # ---- later
 
 [[item]]
+id = "admission-replay"
+horizon = "later"
+title = "Replay model, build and branch admission under pressure"
+after = ["footprint-in-decision"]
+design = '''
+Replay the same peak traces with a slow build and an idle model. Check that shared pages count once and a queued job eventually starts within the common budget.
+'''
+
+[[item]]
 id = "linux-adapter"
 horizon = "later"
 title = "The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs"
