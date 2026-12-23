@@ -55,6 +55,15 @@ Replay the same peak traces with a slow build and an idle model. Check that shar
 '''
 
 [[item]]
+id = "warm-reserve"
+horizon = "later"
+title = "Choose when to give model memory back to the verifier"
+after = ["admission-replay"]
+design = '''
+Replay generation, compilation, repair and idle intervals with one shared limit. Compare unload, bounded warm reserve and full retention. Account for reload latency, missed deadlines and starvation. Refuse admission when observed headroom cannot cover the transition.
+'''
+
+[[item]]
 id = "linux-adapter"
 horizon = "later"
 title = "The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs"
@@ -79,4 +88,13 @@ horizon = "later"
 title = "Admit bounded operations under shared memory and disk limits"
 design = '''
 Accept proposed footprints and return admission, wait or refusal to the host. Replay contention and cancellation. Verify a deferred operation holds no leaked reservation and a planner cannot override refusal. Exercise this optional adapter with a fixture for the Chrysopoet compounder-resources comparison.
+'''
+
+[[item]]
+id = "power-policy"
+horizon = "later"
+title = "Estimate when thermal or battery pressure changes admission"
+after = ["warm-reserve"]
+design = '''
+Replay plugged-in, constrained and missing telemetry traces. Compare elapsed time, verified tasks per unit energy and foreground latency. Use conservative bounds on missing samples and propose a policy only if it improves the measured trade-off.
 '''
