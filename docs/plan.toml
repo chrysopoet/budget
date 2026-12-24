@@ -12,6 +12,11 @@
 
 # ---- goals
 
+[[goal]]
+id = "memory-admission"
+title = "Account for actual holder memory in admission decisions"
+adr = "zpmg"
+
 # ---- next
 
 [[item]]
@@ -19,6 +24,7 @@ id = "footprint-in-decision"
 horizon = "next"
 title = "Count each holder's measured footprint in the decision, where it is larger than its permits"
 adr = ["xnuu"]
+delivers = ["zpmg/c1"]
 design = '''
 Today a consumer's own report replaces its permits when larger, and each holder's phys_footprint is only shown by list. Read the footprint of every live holder at each decision and count the larger of it and its permits, so an estimate that was too low is corrected without the consumer reporting. Measure the added cost of a decision with the damper-admit measurement before and after; the bound of claim c18 must still hold. Rewrites ADR xnuu in place.
 '''

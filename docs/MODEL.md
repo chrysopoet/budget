@@ -9,7 +9,8 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Goals
 
-No goal recorded.
+- **Current** · `memory-admission` Account for actual holder memory in admission decisions
+  - [ ] `zpmg/c1` Boundary cases show that excess usage prevents over-admission and a smaller reading never reduces the reservation.
 
 ## Plan
 
