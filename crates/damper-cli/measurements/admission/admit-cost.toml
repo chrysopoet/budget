@@ -1,6 +1,6 @@
 # What one decision costs on the real machine (ADR xnuu): a file ledger holding 8 permits, the macOS
 # system, and 200 admits and releases per run, each timed. Run from the repository's root:
-#   ledgerbook spec run crates/damper-cli/examples/admit-cost.toml
+#   ledgerbook spec run crates/damper-cli/measurements/admission/admit-cost.toml
 spec = 1
 measurement = "damper-admit"
 command = ["target/release/examples/admit_cost"]

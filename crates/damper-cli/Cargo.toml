@@ -20,3 +20,7 @@ damper-macos = { path = "../damper-macos" }
 [dev-dependencies]
 jsonschema = { version = "0.64", default-features = false }
 damper-testkit = { path = "../damper-testkit" }
+
+[[example]]
+name = "admit_cost"
+path = "measurements/admission/admit_cost.rs"
