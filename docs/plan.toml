@@ -1,3 +1,5 @@
+namespace = "chrysopoet/damper"
+
 # What is left to do. Work, not decisions and not current state: the decisions are in docs/adr/,
 # what is built is in the README, and the open decisions are in docs/questions.toml.
 #
@@ -20,7 +22,7 @@ adr = "zpmg"
 # ---- next
 
 [[item]]
-id = "footprint-in-decision"
+id = "chrysopoet/damper/footprint-in-decision"
 horizon = "next"
 title = "Count each holder's measured footprint in the decision, where it is larger than its permits"
 adr = ["xnuu"]
@@ -30,20 +32,20 @@ Today a consumer's own report replaces its permits when larger, and each holder'
 '''
 
 [[item]]
-id = "wait-for-room"
+id = "chrysopoet/damper/wait-for-room"
 horizon = "next"
 title = "Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit"
-after = ["footprint-in-decision"]
+after = ["chrysopoet/damper/footprint-in-decision"]
 adr = ["xnuu"]
 design = '''
 A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
 '''
 
 [[item]]
-id = "disk-per-volume"
+id = "chrysopoet/damper/disk-per-volume"
 horizon = "next"
 title = "A disk budget per volume, named by the request"
-after = ["footprint-in-decision"]
+after = ["chrysopoet/damper/footprint-in-decision"]
 adr = ["xnuu"]
 design = '''
 A request names the path its work writes under; the system port reads that path's volume, and the ledger keeps one disk total per volume. Today every request is budgeted against the home volume. Rewrites ADR xnuu in place.
@@ -52,7 +54,7 @@ A request names the path its work writes under; the system port reads that path'
 # ---- later
 
 [[item]]
-id = "compounder-resources"
+id = "chrysopoet/damper/compounder-resources"
 horizon = "later"
 title = "Admit bounded operations under shared memory and disk limits"
 design = '''
@@ -60,34 +62,34 @@ Accept proposed footprints and return admission, wait or refusal to the host. Re
 '''
 
 [[item]]
-id = "admission-replay"
+id = "chrysopoet/damper/admission-replay"
 horizon = "later"
 title = "Replay model, build and branch admission under pressure"
-after = ["footprint-in-decision"]
+after = ["chrysopoet/damper/footprint-in-decision"]
 design = '''
 Replay the same peak traces with a slow build and an idle model. Check that shared pages count once and a queued job eventually starts within the common budget.
 '''
 
 [[item]]
-id = "admission-observations"
+id = "chrysopoet/damper/admission-observations"
 horizon = "later"
 title = "Explain the difference between a feasible forecast and actual admission"
-after = ["admission-replay"]
+after = ["chrysopoet/damper/admission-replay"]
 design = '''
 Capture queue, admit, refuse and release intervals for model, index and compiler requests under a common budget. Reconcile a late child exit and a withdrawn reservation. A low simulated cost never creates a permit. Replay denied and deferred operations without changing live state.
 '''
 
 [[item]]
-id = "warm-reserve"
+id = "chrysopoet/damper/warm-reserve"
 horizon = "later"
 title = "Choose when to give model memory back to the verifier"
-after = ["admission-replay"]
+after = ["chrysopoet/damper/admission-replay"]
 design = '''
 Replay generation, compilation, repair and idle intervals with one shared limit. Compare unload, bounded warm reserve and full retention. Account for reload latency, missed deadlines and starvation. Refuse admission when observed headroom cannot cover the transition.
 '''
 
 [[item]]
-id = "linux-adapter"
+id = "chrysopoet/damper/linux-adapter"
 horizon = "later"
 title = "The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs"
 adr = ["xnuu"]
@@ -96,20 +98,20 @@ Needs a real Linux machine for its behaviour, so it comes after the macOS work. 
 '''
 
 [[item]]
-id = "windows-adapter"
+id = "chrysopoet/damper/windows-adapter"
 horizon = "later"
 title = "The Windows adapter: memory, the low-memory notification, process start times and free disk"
-after = ["linux-adapter"]
+after = ["chrysopoet/damper/linux-adapter"]
 adr = ["xnuu"]
 design = '''
 Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.
 '''
 
 [[item]]
-id = "power-policy"
+id = "chrysopoet/damper/power-policy"
 horizon = "later"
 title = "Estimate when thermal or battery pressure changes admission"
-after = ["warm-reserve"]
+after = ["chrysopoet/damper/warm-reserve"]
 design = '''
 Replay plugged-in, constrained and missing telemetry traces. Compare elapsed time, verified tasks per unit energy and foreground latency. Use conservative bounds on missing samples and propose a policy only if it improves the measured trade-off.
 '''
