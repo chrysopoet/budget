@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "project": "damper",
-  "github": "chrysopoet/damper",
-  "managed_pages": true,
-  "types": {},
-  "records": {},
-  "outbox": {}
-}
