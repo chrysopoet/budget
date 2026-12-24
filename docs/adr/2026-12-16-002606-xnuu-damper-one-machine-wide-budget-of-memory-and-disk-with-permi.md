@@ -1,4 +1,4 @@
-# ADR xnuu: damper: one machine-wide budget of memory and disk, with permits shared across processes
+# ADR chrysopoet/damper/xnuu: damper: one machine-wide budget of memory and disk, with permits shared across processes
 
 ## Context
 
