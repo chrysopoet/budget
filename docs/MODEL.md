@@ -9,7 +9,8 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Goals
 
-No goal recorded.
+- **Current** · `memory-admission` Account for actual holder memory in admission decisions
+  - [ ] `zpmg/c1` Boundary cases show that excess usage prevents over-admission and a smaller reading never reduces the reservation.
 
 ## Plan
 
@@ -33,3 +34,5 @@ No goal recorded.
 
 - [`xnuu` damper: one machine-wide budget of memory and disk, with permits shared across processes](adr/2026-12-16-002606-xnuu-damper-one-machine-wide-budget-of-memory-and-disk-with-permi.md#decision)
   > ### What it is
+- [`zpmg` Account for actual holder memory in admission decisions](adr/2026-12-24-201728-zpmg-account-for-actual-holder-memory-in-admission-decisions.md#decision)
+  > Charge each holder the larger of measured footprint and reserved capacity.

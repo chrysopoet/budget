@@ -1,0 +1,5 @@
+area = "quality"
+
+[[claim]]
+id = "c1"
+text = "Boundary cases show that excess usage prevents over-admission and a smaller reading never reduces the reservation."
