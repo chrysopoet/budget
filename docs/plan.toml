@@ -15,9 +15,9 @@ namespace = "chrysopoet/damper"
 # ---- goals
 
 [[goal]]
-id = "memory-admission"
+id = "chrysopoet/damper/memory-admission"
 title = "Account for actual holder memory in admission decisions"
-adr = "zpmg"
+adr = "chrysopoet/damper/zpmg"
 
 # ---- next
 
@@ -25,8 +25,8 @@ adr = "zpmg"
 id = "chrysopoet/damper/footprint-in-decision"
 horizon = "next"
 title = "Count each holder's measured footprint in the decision, where it is larger than its permits"
-adr = ["xnuu"]
-delivers = ["zpmg/c1"]
+adr = ["chrysopoet/damper/xnuu"]
+delivers = ["chrysopoet/damper/zpmg/c1"]
 design = '''
 Today a consumer's own report replaces its permits when larger, and each holder's phys_footprint is only shown by list. Read the footprint of every live holder at each decision and count the larger of it and its permits, so an estimate that was too low is corrected without the consumer reporting. Measure the added cost of a decision with the damper-admit measurement before and after; the bound of claim c18 must still hold. Rewrites ADR xnuu in place.
 '''
@@ -36,7 +36,7 @@ id = "chrysopoet/damper/wait-for-room"
 horizon = "next"
 title = "Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit"
 after = ["chrysopoet/damper/footprint-in-decision"]
-adr = ["xnuu"]
+adr = ["chrysopoet/damper/xnuu"]
 design = '''
 A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
 '''
@@ -46,7 +46,7 @@ id = "chrysopoet/damper/disk-per-volume"
 horizon = "next"
 title = "A disk budget per volume, named by the request"
 after = ["chrysopoet/damper/footprint-in-decision"]
-adr = ["xnuu"]
+adr = ["chrysopoet/damper/xnuu"]
 design = '''
 A request names the path its work writes under; the system port reads that path's volume, and the ledger keeps one disk total per volume. Today every request is budgeted against the home volume. Rewrites ADR xnuu in place.
 '''
@@ -92,7 +92,7 @@ Replay generation, compilation, repair and idle intervals with one shared limit.
 id = "chrysopoet/damper/linux-adapter"
 horizon = "later"
 title = "The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs"
-adr = ["xnuu"]
+adr = ["chrysopoet/damper/xnuu"]
 design = '''
 Needs a real Linux machine for its behaviour, so it comes after the macOS work. Passes the system contract of damper-testkit. Pressure is mapped from PSI's memory some/full averages to warn and critical, a mapping to measure and record in ADR xnuu.
 '''
@@ -102,7 +102,7 @@ id = "chrysopoet/damper/windows-adapter"
 horizon = "later"
 title = "The Windows adapter: memory, the low-memory notification, process start times and free disk"
 after = ["chrysopoet/damper/linux-adapter"]
-adr = ["xnuu"]
+adr = ["chrysopoet/damper/xnuu"]
 design = '''
 Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.
 '''

@@ -1,4 +1,4 @@
-# ADR zpmg: Account for actual holder memory in admission decisions
+# ADR chrysopoet/damper/zpmg: Account for actual holder memory in admission decisions
 
 ## Context
 
