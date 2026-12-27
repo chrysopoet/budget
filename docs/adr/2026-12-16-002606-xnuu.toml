@@ -1,6 +1,21 @@
 area = "product"
 
 [[claim]]
+id = "c24"
+text = "Offline device shares account for transfer costs and respect local capacity."
+check = "test crates/damper-consumer/tests/devices.rs::weight_by_compute_and_transfer_and_respect_each_bound"
+
+[[claim]]
+id = "c25"
+text = "A device loss or missing calibration preserves the uncommitted range or refuses it."
+check = "test crates/damper-consumer/tests/devices.rs::loss_and_missing_rates_preserve_only_the_remaining_work"
+
+[[claim]]
+id = "c26"
+text = "Bounded weighted splits match exhaustive placement on small synthetic devices."
+check = "test crates/damper-consumer/tests/devices.rs::weighted_partition_matches_exhaustive_placement"
+
+[[claim]]
 id = "c1"
 text = "Real work may use the reserve and speculative work never does"
 check = "test crates/damper/tests/rules.rs::real_work_gets_the_reserve_and_speculation_never_does"

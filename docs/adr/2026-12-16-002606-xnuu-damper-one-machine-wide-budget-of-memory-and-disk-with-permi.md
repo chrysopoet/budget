@@ -69,6 +69,10 @@ Linux uses procfs, PSI and a unified cgroup v2 mount at /sys/fs/cgroup. Cap phys
 
 Use the ten-second pressure averages. Warn at some >= 10%, and give critical precedence at full >= 25%. In ARM Linux 6.18.60 Ledgerbook batches 20261227T091800-bfa9 and 20261227T091850-1bf1 a 48 MiB tmpfs write gave 0% without throttling, 14.95–16.14% with a 16 MiB high limit and active peer, and 28.99–32.61% throttled alone. Both counters moved together. The cutoffs separate these fixtures only. There was no OOM event. Missing pressure data refuses the reading.
 
+### Offline device placement
+
+Compare equal, single and weighted placements of homogeneous units on independent pools using Proportion limits. For weighted placement find the earliest feasible deadline by binary search. Each calibrated device completes at most its local limit or the deadline divided by compute plus transfer time per unit, whichever is smaller. Break ties in input order. If calibrated capacity falls short, try one fitting device without a duration claim. A lost device has zero capacity. Quiesce prior assignments before repartitioning unfinished ranges. This comparison cannot admit live work. Keep the existing scheduler pending a hardware trial.
+
 ### Interface and crates
 
 - **Library:** `Damper::new(ledger, system, budget)`, with `admit`, `admit_for` (on another process's behalf), `release`, `list` and `clear`. The ports are `Ledger` (with `Session` and `Hold`) and `System`.

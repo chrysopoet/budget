@@ -35,15 +35,6 @@ design = '''
 Replay plugged-in, constrained and missing telemetry traces. Compare elapsed time, verified tasks per unit energy and foreground latency. Use conservative bounds on missing samples and propose a policy only if it improves the measured trade-off.
 '''
 
-[[item]]
-id = "chrysopoet/damper/device-scheduling"
-horizon = "later"
-title = "Compare weighted device scheduling with equal splits"
-acceptance = "Synthetic cases cover unequal speeds, missing calibration, insufficient capacity and loss of a device. No device exceeds its budget and no work is duplicated or lost."
-design = '''
-Helios priority 6 of 6. Once heterogeneous execution is supported, use proportion/device-capacity and measured service rates to propose bounded work shares. Account for transfer cost, device loss and memory limits. Retain the single-device fallback.
-'''
-
 # ---- inbox
 
 [[item]]
@@ -56,4 +47,16 @@ occurrences = 1
 observed = 2026-12-27
 design = '''
 Reproduce the schema command with a dropped reader during concurrent tests and inspect which process still holds a reader.
+'''
+
+[[item]]
+id = "chrysopoet/damper/permit-child-readiness"
+horizon = "inbox"
+title = "Make the permit child handshake independent of test output formatting"
+evidence = "On macOS with RUST_TEST_THREADS=1 the damper-fs permit parent and child waited 120.04 s before the parent failed at fs.rs:179 with the child said nothing. The isolated default run passed in 0.01 s and default workspace verification passed. The parent matches only a line starting with held."
+acceptance = "The killed-process permit test passes under default and single-threaded test settings without waiting for the child sleep to expire."
+occurrences = 1
+observed = 2026-12-27
+design = '''
+Inspect the child output under both harness settings and use a separate readiness channel if the harness prefixes the message.
 '''

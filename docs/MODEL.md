@@ -17,11 +17,11 @@ No goal recorded.
 
 - `chrysopoet/damper/windows-adapter` The Windows adapter: memory, the low-memory notification, process start times and free disk
 - `chrysopoet/damper/power-policy` Estimate when thermal or battery pressure changes admission
-- `chrysopoet/damper/device-scheduling` Compare weighted device scheduling with equal splits
 
 ### Inbox
 
 - `chrysopoet/damper/closed-pipe-intermittent` Explain an intermittent success writing a closed pipe
+- `chrysopoet/damper/permit-child-readiness` Make the permit child handshake independent of test output formatting
 
 ## Decisions
 

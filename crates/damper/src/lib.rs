@@ -38,6 +38,7 @@
 mod budget;
 mod damper;
 mod decide;
+pub mod device;
 mod error;
 mod inspect;
 mod ledger;

@@ -4,6 +4,12 @@ The core of damper: requests, the budget, the rule that admits or refuses, and `
 
 ## Use
 
+Use `device::plan` for offline comparisons on independent memory pools.
+Supply Proportion unit limits, transfer times and matching compute times.
+Set a lost device's limit to zero. Quiesce old work and retry only unfinished
+ranges. The [fixture](../damper-consumer/tests/devices.txt) copies Proportion
+revision `d497cb9`. Its rates are synthetic. A plan grants no permit.
+
 At the estimator boundary map allocated bytes to `units::Reservation`, measured
 residency to `units::Resident` and the machine limit to `units::Capacity`.
 Use an explicit byte, GB or GiB suffix. Each PID pays the larger of its summed
