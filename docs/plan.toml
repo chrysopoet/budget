@@ -132,3 +132,17 @@ acceptance = "Synthetic cases cover unequal speeds, missing calibration, insuffi
 design = '''
 Helios priority 6 of 6. Once heterogeneous execution is supported, use proportion/device-capacity and measured service rates to propose bounded work shares. Account for transfer cost, device loss and memory limits. Retain the single-device fallback.
 '''
+
+# ---- inbox
+
+[[item]]
+id = "chrysopoet/damper/closed-pipe-intermittent"
+horizon = "inbox"
+title = "Explain an intermittent success writing a closed pipe"
+evidence = "On macOS check --fix --allow-dirty ran the workspace tests and closed_output_exits_141 received 0 instead of 141. The isolated test and two subsequent full checks passed."
+acceptance = "The closed pipe reports exit 141 under concurrent load and a connected reader gets the complete schema."
+occurrences = 1
+observed = 2026-12-27
+design = '''
+Reproduce the schema command with a dropped reader during concurrent tests and inspect which process still holds a reader.
+'''

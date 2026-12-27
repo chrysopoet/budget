@@ -32,6 +32,10 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 - `chrysopoet/damper/admission-units` Use explicit memory and time units in admission decisions
 - `chrysopoet/damper/device-scheduling` Compare weighted device scheduling with equal splits
 
+### Inbox
+
+- `chrysopoet/damper/closed-pipe-intermittent` Explain an intermittent success writing a closed pipe
+
 ## Decisions
 
 - [`chrysopoet/damper/xnuu` damper: one machine-wide budget of memory and disk, with permits shared across processes](adr/2026-12-16-002606-xnuu-damper-one-machine-wide-budget-of-memory-and-disk-with-permi.md#decision)
