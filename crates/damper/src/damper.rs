@@ -232,8 +232,9 @@ impl<L: Ledger, S: System> Damper<L, S> {
     /// another time. When the system cannot say, the permit is kept.
     fn sweep(&self, session: &mut L::Session<'_>) -> Result<Vec<crate::Observed>, Error> {
         let mut live = Vec::new();
+        let mut observe = crate::inspect::observer(&self.system);
         for entry in session.entries()? {
-            let permit = crate::inspect::observe(&self.system, entry);
+            let permit = observe(entry);
             if permit.life == crate::Life::Ended {
                 session.remove(&permit.record.id)?;
             } else {
