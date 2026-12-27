@@ -13,10 +13,6 @@ No goal recorded.
 
 ## Plan
 
-### Next
-
-- `chrysopoet/damper/closed-pipe-intermittent` Explain an intermittent success writing a closed pipe · ready
-
 ### Later
 
 - `chrysopoet/damper/windows-adapter` The Windows adapter: memory, the low-memory notification, process start times and free disk
