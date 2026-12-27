@@ -19,40 +19,6 @@ namespace = "chrysopoet/damper"
 # ---- later
 
 [[item]]
-id = "chrysopoet/damper/compounder-resources"
-horizon = "later"
-title = "Admit bounded operations under shared memory and disk limits"
-design = '''
-Accept proposed footprints and return admission, wait or refusal to the host. Replay contention and cancellation. Verify a deferred operation holds no leaked reservation and a planner cannot override refusal. Exercise this optional adapter with a fixture for the Chrysopoet compounder-resources comparison.
-'''
-
-[[item]]
-id = "chrysopoet/damper/admission-replay"
-horizon = "later"
-title = "Replay model, build and branch admission under pressure"
-design = '''
-Replay the same peak traces with a slow build and an idle model. Check that shared pages count once and a queued job eventually starts within the common budget.
-'''
-
-[[item]]
-id = "chrysopoet/damper/admission-observations"
-horizon = "later"
-title = "Explain the difference between a feasible forecast and actual admission"
-after = ["chrysopoet/damper/admission-replay"]
-design = '''
-Capture queue, admit, refuse and release intervals for model, index and compiler requests under a common budget. Reconcile a late child exit and a withdrawn reservation. A low simulated cost never creates a permit. Replay denied and deferred operations without changing live state.
-'''
-
-[[item]]
-id = "chrysopoet/damper/warm-reserve"
-horizon = "later"
-title = "Choose when to give model memory back to the verifier"
-after = ["chrysopoet/damper/admission-replay"]
-design = '''
-Replay generation, compilation, repair and idle intervals with one shared limit. Compare unload, bounded warm reserve and full retention. Account for reload latency, missed deadlines and starvation. Refuse admission when observed headroom cannot cover the transition.
-'''
-
-[[item]]
 id = "chrysopoet/damper/linux-adapter"
 horizon = "later"
 title = "The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs"
@@ -75,18 +41,8 @@ Needs a real Windows machine, after the macOS work. Passes the system contract. 
 id = "chrysopoet/damper/power-policy"
 horizon = "later"
 title = "Estimate when thermal or battery pressure changes admission"
-after = ["chrysopoet/damper/warm-reserve"]
 design = '''
 Replay plugged-in, constrained and missing telemetry traces. Compare elapsed time, verified tasks per unit energy and foreground latency. Use conservative bounds on missing samples and propose a policy only if it improves the measured trade-off.
-'''
-
-[[item]]
-id = "chrysopoet/damper/admission-units"
-horizon = "later"
-title = "Use explicit memory and time units in admission decisions"
-acceptance = "Test one byte below, at and above the limit, equivalent time units, overflow and missing residency. Reject ambiguous units and preserve existing valid decisions."
-design = '''
-Helios priority 3 of 6. Map proportion/memory-quantities to distinct capacity, reservation and observed residency values. Document how they combine without double counting. Keep deadlines in one duration type.
 '''
 
 [[item]]

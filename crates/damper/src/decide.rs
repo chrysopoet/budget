@@ -80,8 +80,8 @@ pub(crate) fn total(live: &[Observed], volume: Option<u64>) -> Cost {
 
 #[derive(Default)]
 struct Usage {
-    reserved: u64,
-    measured: u64,
+    reserved: crate::units::Reservation,
+    measured: Option<crate::units::Resident>,
     includes_consumer: bool,
 }
 
@@ -101,9 +101,9 @@ pub(crate) fn used(
         }
         let record = &permit.record;
         let holder = holders.entry(record.holder.pid()).or_default();
-        holder.reserved = holder.reserved.saturating_add(record.cost.memory);
+        holder.reserved.0 = holder.reserved.0.saturating_add(record.cost.memory);
         if let Footprint::Bytes(bytes) = permit.footprint {
-            holder.measured = holder.measured.max(bytes);
+            holder.measured = holder.measured.max(Some(crate::units::Resident(bytes)));
         }
         let cost = record.cost_on(volume);
         if record.consumer == request.consumer {
@@ -114,7 +114,7 @@ pub(crate) fn used(
         }
     }
     for holder in holders.values() {
-        let excess = holder.measured.saturating_sub(holder.reserved);
+        let excess = holder.reserved.excess(holder.measured);
         let charge = if holder.includes_consumer {
             &mut own
         } else {
@@ -168,27 +168,25 @@ pub(crate) fn decide(
     }
     let limit = limit(request.class, budget);
     let fits = |dropped: &[usize]| {
-        used(live, dropped, request, reading.volume)
-            .saturating_add(cost)
-            .fits(limit)
+        used(live, dropped, request, reading.volume).shortfall(cost, limit) == Cost::ZERO
     };
     if fits(&[]) {
         return Ok(());
     }
-    let after = used(live, &[], request, reading.volume).saturating_add(cost);
-    let reason = if after.memory > whole.memory {
+    let committed = used(live, &[], request, reading.volume);
+    let deficit = committed.shortfall(cost, whole);
+    let reason = if deficit.memory > 0 {
         Reason::MemoryBudget
-    } else if after.disk > whole.disk {
+    } else if deficit.disk > 0 {
         Reason::DiskBudget
     } else {
         Reason::Reserve
     };
     let mut dropped = Vec::new();
+    let gap = committed.shortfall(cost, limit);
     for index in lower_class_newest_first(live, request.class) {
         let held = live[index].record.cost_on(reading.volume);
-        if (after.disk <= limit.disk || held.disk == 0)
-            && (after.memory <= limit.memory || held.memory == 0)
-        {
+        if (gap.disk == 0 || held.disk == 0) && (gap.memory == 0 || held.memory == 0) {
             continue;
         }
         dropped.push(index);

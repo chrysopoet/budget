@@ -6,6 +6,8 @@ Part of the [chrysopoet](https://github.com/chrysopoet) family. The library and 
 
 ## Why damper
 
+The [library guide](crates/damper/README.md) covers dispatch and offline replay.
+
 - **One budget for the whole machine.** Every program that asks shares one budget of memory and disk, kept in a ledger file: no daemon to run.
 - **Freed when the holder dies.** A permit is held by an open lock that the system releases, or by a process and its start time, so a crash never leaks budget.
 - **A refusal says what to drop.** It carries a constant reason, and the newest lower-class permits whose release would make room.

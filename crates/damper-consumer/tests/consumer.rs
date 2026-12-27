@@ -12,7 +12,135 @@ use damper_fs::{FileLedger, Place};
 use damper_testkit::FakeSystem;
 
 const MIB: u64 = 1 << 20;
+
+#[test]
+fn forecasts_do_not_admit_a_compiler_while_the_model_child_still_holds_memory() {
+    use damper::replay::{compare, Job, Outcome};
+    use damper::Dispatch;
+    use std::time::Duration;
+
+    let home = Home::new("observations");
+    let mut spec = BudgetSpec::default();
+    spec.set(Field::Memory, Amount::Bytes(4 * GIB));
+    let host = Damper::new(Place::for_home(&home.0).ledger(), FakeSystem::new(), spec);
+    let request = |name, bytes| {
+        Request::new(
+            Consumer::parse(name).unwrap(),
+            Class::Real,
+            Cost::new(bytes, 0),
+        )
+    };
+    let model = request("model", 3 * GIB);
+    let index = request("index", 2 * GIB);
+    let compiler = request("compiler", 5 * GIB);
+    let Dispatch::Ready(holder) = host.dispatch(&model, || false).unwrap() else {
+        panic!("model should fit");
+    };
+    assert!(matches!(
+        host.dispatch(&index, || false).unwrap(),
+        Dispatch::Wait(_)
+    ));
+    assert!(matches!(
+        host.dispatch(&index, || true).unwrap(),
+        Dispatch::Cancelled
+    ));
+    let Dispatch::Refused(r) = host.dispatch(&compiler, || false).unwrap() else {
+        panic!("compiler exceeds budget");
+    };
+    let seconds = Duration::from_secs;
+    let prediction = |at, bytes| Job {
+        arrival: seconds(at),
+        duration: seconds(3),
+        private: Cost::new(bytes, 0),
+        shared: None,
+    };
+    let records = [
+        (
+            prediction(0, 3 * GIB),
+            Outcome::Held {
+                admitted: seconds(0),
+                finished: seconds(3),
+                released: seconds(7),
+            },
+        ),
+        (prediction(1, 2 * GIB), Outcome::Withdrawn(seconds(2))),
+        (prediction(3, MIB), Outcome::Denied(seconds(3), r.reason)),
+        (prediction(4, MIB), Outcome::Waiting(seconds(6))),
+    ];
+    let limit = Cost::new(4 * GIB, 0);
+    let before = host.list().unwrap().permits;
+    let replay = compare(limit, &records).unwrap();
+    assert_eq!(replay[0].cleanup, Some(seconds(4)));
+    assert_eq!(replay[1].queued, seconds(1));
+    assert!(replay[2].forecast.is_some());
+    assert_eq!(
+        replay[2].actual,
+        Outcome::Denied(seconds(3), Reason::TooLarge)
+    );
+    assert_eq!(replay[3].queued, seconds(2));
+    assert_eq!(host.list().unwrap().permits, before);
+    holder.release().unwrap();
+    assert!(host.list().unwrap().permits.is_empty());
+    assert!(compare(limit, &[(prediction(4, 1), Outcome::Withdrawn(seconds(3)))]).is_none());
+}
 const GIB: u64 = 1 << 30;
+
+#[test]
+fn compounder_can_dispatch_only_while_holding_a_live_permit() {
+    use damper::Dispatch;
+
+    let home = Home::new("dispatch");
+    let mut budget = BudgetSpec::default();
+    budget.set(Field::Memory, Amount::Bytes(4 * GIB));
+    budget.set(Field::Disk, Amount::Bytes(4 * GIB));
+    let host = Damper::new(Place::for_home(&home.0).ledger(), FakeSystem::new(), budget);
+    let job = |memory, disk| {
+        Request::new(
+            Consumer::parse("index").unwrap(),
+            Class::Real,
+            Cost::new(memory, disk),
+        )
+    };
+    let queued = job(2 * GIB, MIB);
+    let Dispatch::Ready(active) = host.dispatch(&job(3 * GIB, 3 * GIB), || false).unwrap() else {
+        panic!("initial operation should fit");
+    };
+    for (request, reason) in [
+        (&queued, Reason::MemoryBudget),
+        (&job(MIB, 2 * GIB), Reason::DiskBudget),
+    ] {
+        let Dispatch::Wait(wait) = host.dispatch(request, || false).unwrap() else {
+            panic!("contention must defer the operation");
+        };
+        assert_eq!(wait.reason, reason);
+        assert_eq!(host.list().unwrap().permits.len(), 1);
+    }
+    assert!(matches!(
+        host.dispatch(&queued, || true).unwrap(),
+        Dispatch::Cancelled
+    ));
+    active.release().unwrap();
+    let mut checks = 0;
+    let withdrawn = host
+        .dispatch(&queued, || {
+            checks += 1;
+            checks == 2
+        })
+        .unwrap();
+    assert!(matches!(withdrawn, Dispatch::Cancelled));
+    assert!(host.list().unwrap().permits.is_empty());
+    for _ in 0..2 {
+        assert!(matches!(
+            host.dispatch(&job(5 * GIB, 0), || false).unwrap(),
+            Dispatch::Refused(_)
+        ));
+    }
+    let Dispatch::Ready(permit) = host.dispatch(&queued, || false).unwrap() else {
+        panic!("retry after release should fit");
+    };
+    permit.release().unwrap();
+    assert!(host.list().unwrap().permits.is_empty());
+}
 
 /// A home of this test, removed when dropped.
 struct Home(PathBuf);
