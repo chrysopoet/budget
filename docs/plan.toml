@@ -19,14 +19,6 @@ namespace = "chrysopoet/damper"
 # ---- later
 
 [[item]]
-id = "chrysopoet/damper/warm-reserve"
-horizon = "later"
-title = "Choose when to give model memory back to the verifier"
-design = '''
-Replay generation, compilation, repair and idle intervals with one shared limit. Compare unload, bounded warm reserve and full retention. Account for reload latency, missed deadlines and starvation. Refuse admission when observed headroom cannot cover the transition.
-'''
-
-[[item]]
 id = "chrysopoet/damper/linux-adapter"
 horizon = "later"
 title = "The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs"
@@ -49,7 +41,6 @@ Needs a real Windows machine, after the macOS work. Passes the system contract. 
 id = "chrysopoet/damper/power-policy"
 horizon = "later"
 title = "Estimate when thermal or battery pressure changes admission"
-after = ["chrysopoet/damper/warm-reserve"]
 design = '''
 Replay plugged-in, constrained and missing telemetry traces. Compare elapsed time, verified tasks per unit energy and foreground latency. Use conservative bounds on missing samples and propose a policy only if it improves the measured trade-off.
 '''
