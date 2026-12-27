@@ -42,6 +42,7 @@ pub mod device;
 mod error;
 mod inspect;
 mod ledger;
+pub mod power;
 pub mod replay;
 mod request;
 mod system;

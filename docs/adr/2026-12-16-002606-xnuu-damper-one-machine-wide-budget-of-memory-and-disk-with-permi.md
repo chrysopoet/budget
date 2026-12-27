@@ -73,6 +73,10 @@ Use the ten-second pressure averages. Warn at some >= 10%, and give critical pre
 
 Compare equal, single and weighted placements of homogeneous units on independent pools using Proportion limits. For weighted placement find the earliest feasible deadline by binary search. Each calibrated device completes at most its local limit or the deadline divided by compute plus transfer time per unit, whichever is smaller. Break ties in input order. If calibrated capacity falls short, try one fitting device without a duration claim. A lost device has zero capacity. Quiesce prior assignments before repartitioning unfinished ranges. This comparison cannot admit live work. Keep the existing scheduler pending a hardware trial.
 
+### Offline power comparisons
+
+Compare paired executions with matching task IDs, foreground roles and power conditions. Bound each unknown interval by zero and a common independently justified power ceiling. Credit an improvement only when the worst candidate efficiency exceeds the best baseline efficiency, every verified result is preserved, and neither elapsed time nor any foreground latency increases. Missing condition information cannot support a change. This comparison makes no live admission decision.
+
 ### Interface and crates
 
 - **Library:** `Damper::new(ledger, system, budget)`, with `admit`, `admit_for` (on another process's behalf), `release`, `list` and `clear`. The ports are `Ledger` (with `Session` and `Hold`) and `System`.

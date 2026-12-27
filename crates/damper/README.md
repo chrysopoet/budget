@@ -4,6 +4,20 @@ The core of damper: requests, the budget, the rule that admits or refuses, and `
 
 ## Use
 
+Use `power::compare` to replay two executions of the same workload
+under one power condition. Include queueing in foreground times and
+preserve unsuccessful task IDs. Give each interval its cumulative end
+time and mean milliwatts. Represent gaps explicitly with `None` and
+provide an independently justified power ceiling for both executions.
+The last interval must end at the trace duration.
+
+`Summary::tasks_per_joule` returns the efficiency bounds. The upper
+bound can be unknown. An improvement requires a strict gain even at
+the least favorable bounds, no lost verification, no slower foreground
+request and no increase in total elapsed time. Unknown host conditions
+cannot support an improvement. The [synthetic controls](../damper-consumer/tests/power.rs)
+exercise the comparison only. Live admission is unchanged.
+
 Use `device::plan` for offline comparisons on independent memory pools.
 Supply Proportion unit limits, transfer times and matching compute times.
 Set a lost device's limit to zero. Quiesce old work and retry only unfinished
