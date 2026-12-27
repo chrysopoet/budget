@@ -5,6 +5,67 @@ use std::time::Duration;
 
 use crate::Cost;
 
+/// Host observations relative to the same origin as the forecast.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// Still deferred when the trace ended.
+    Waiting(Duration),
+    /// Refusal time and reason.
+    Denied(Duration, crate::Reason),
+    /// Withdrawn while queued.
+    Withdrawn(Duration),
+    /// The live permit interval, including time waiting for the last child.
+    Held {
+        /// Actual admission.
+        admitted: Duration,
+        /// Main task finished or was cancelled.
+        finished: Duration,
+        /// Actual permit release.
+        released: Duration,
+    },
+}
+
+/// A paired observation. Neither side can authorize work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Comparison {
+    /// Predicted interval, absent for an oversized proposal.
+    pub forecast: Option<Interval>,
+    /// Recorded decision and timestamps.
+    pub actual: Outcome,
+    /// Duration before admission, denial, withdrawal or the observation cutoff.
+    pub queued: Duration,
+    /// Additional hold after completion, absent without admission.
+    pub cleanup: Option<Duration>,
+}
+
+/// Compare each arrival to its host observation, in input order. Reject
+/// contradictory timestamps. Forecasts do not use the subsequent outcomes.
+pub fn compare(limit: Cost, records: &[(Job, Outcome)]) -> Option<Vec<Comparison>> {
+    let jobs: Vec<_> = records.iter().map(|(job, _)| *job).collect();
+    let forecasts = schedule(limit, &jobs)?;
+    let mut result = Vec::new();
+    for (&(job, actual), forecast) in records.iter().zip(forecasts) {
+        let (decision, cleanup) = match actual {
+            Outcome::Waiting(at) | Outcome::Denied(at, _) | Outcome::Withdrawn(at) => (at, None),
+            Outcome::Held {
+                admitted,
+                finished,
+                released,
+            } => {
+                finished.checked_sub(admitted)?;
+                (admitted, Some(released.checked_sub(finished)?))
+            }
+        };
+        result.push(Comparison {
+            forecast,
+            actual,
+            queued: decision.checked_sub(job.arrival)?,
+            cleanup,
+        });
+    }
+    Some(result)
+}
+
 /// One arrival in a trace. Use separate jobs for distinct peak intervals.
 #[derive(Clone, Copy)]
 pub struct Job {
