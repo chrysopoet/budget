@@ -1,0 +1,38 @@
+# One process per observation, under 256 MiB, two minutes per power source.
+spec = 1
+measurement = "damper-power-jobs"
+group = "workers-{workers}"
+setup = ["sh","-ec",'''
+clang -O2 -Wall -Wextra -Werror -fblocks -framework Foundation -framework IOKit -lz \
+  crates/damper-macos/measurements/power/jobs.m -o "$TMPDIR/damper-jobs"
+"$TMPDIR/damper-jobs" control
+''']
+command = ["sh","-ec", '''
+check=crates/damper-macos/measurements/power/source.sh
+sh "$check" "$POWER_SOURCE"
+"$TMPDIR/damper-jobs" {workers} "$POWER_SOURCE"
+sh "$check" "$POWER_SOURCE"
+''']
+repeat = 7
+warmup = 1
+order = "interleaved"
+timeout = "10s"
+observe = [
+  {name="verified", pointer="/verified", unit="count", equals=12},
+  {name="elapsed", pointer="/elapsed", unit="ms", better="lower"},
+  {name="foreground", pointer="/foreground", unit="ms", better="lower"},
+  {name="energy", pointer="/energy", unit="J", better="lower"},
+  {name="efficiency", pointer="/efficiency", unit="tasks/J", better="higher"},
+  {name="thermal", pointer="/thermal", unit="state"},
+]
+[grid]
+workers = [1,2]
+[conditions]
+item = "chrysopoet/damper/power-policy"
+condition = "same supply and nominal thermal state at both endpoints"
+scope = "RUSAGE_INFO_V6 ri_energy_nj process delta"
+work = "12 x 1 MiB zlib level 6 round trips, job 11 foreground"
+[conditions_from]
+power_source = ["sh","-ec","case \"$POWER_SOURCE\" in ac|battery) echo \"$POWER_SOURCE\";; *) exit 2;; esac"]
+source = ["git","hash-object","crates/damper-macos/measurements/power/jobs.m"]
+controller = ["git","hash-object","crates/damper-macos/measurements/power/source.sh"]
