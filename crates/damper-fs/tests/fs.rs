@@ -2,7 +2,6 @@
 //! decided one at a time across threads, a permit freed when its holding process is killed, and the
 //! order in which budget settings win.
 
-use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -147,40 +146,47 @@ fn child_holds_a_permit_until_killed() {
     let Some(dir) = std::env::var_os(CHILD) else {
         return;
     };
+    let dir = PathBuf::from(dir);
     let damper = Damper::new(
-        FileLedger::at(dir),
+        FileLedger::at(&dir),
         FakeSystem::new(),
         fixed_budget(4 * GIB),
     );
     let Admission::Admitted(permit) = damper.admit(&request("child", GIB)).unwrap() else {
         panic!("the child was refused");
     };
-    println!("held {}", permit.id());
-    std::io::stdout().flush().unwrap();
-    std::thread::sleep(std::time::Duration::from_secs(120));
+    // The test harness can prefix stdout with the test name. Publish a
+    // complete ID in the private fixture and exit on EOF if the parent dies.
+    let pending = dir.join("pending");
+    std::fs::write(&pending, permit.id().to_string()).unwrap();
+    std::fs::rename(pending, dir.join("ready")).unwrap();
+    std::io::stdin().read_line(&mut String::new()).unwrap();
 }
 
 #[test]
 fn a_permit_is_freed_when_its_process_is_killed() {
     let scratch = Scratch::new("killed");
     let mut child = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "child_holds_a_permit_until_killed",
-            "--nocapture",
-        ])
+        .args(["--exact", "child_holds_a_permit_until_killed"])
         .env(CHILD, scratch.path())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
         .spawn()
         .unwrap();
-    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
-    let id = loop {
-        let line = lines.next().expect("the child said nothing").unwrap();
-        if let Some(id) = line.strip_prefix("held ") {
-            break id.to_string();
+    let ready = scratch.path().join("ready");
+    let start = std::time::Instant::now();
+    while !ready.try_exists().unwrap() {
+        if let Some(status) = child.try_wait().unwrap() {
+            panic!("permit child exited before readiness: {status}");
         }
-    };
+        if start.elapsed() >= std::time::Duration::from_secs(10) {
+            let _ = child.kill();
+            child.wait().unwrap();
+            panic!("permit child did not publish its ID");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let id = std::fs::read_to_string(ready).unwrap();
     let damper = Damper::new(
         FileLedger::at(scratch.path()),
         FakeSystem::new(),
