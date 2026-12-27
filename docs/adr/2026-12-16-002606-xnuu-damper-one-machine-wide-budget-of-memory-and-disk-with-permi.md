@@ -53,6 +53,10 @@ Each decision first removes the permits whose holder is gone. A holder that cann
 
 For admission and preview, group the remaining permits by process ID. Charge the larger of their total memory reservation and the largest available footprint for that process. A missing reading leaves reservations intact. When a process holds permits for the requesting consumer, its excess counts toward that consumer’s current report to avoid charging it twice. Other processes keep their full charge. Recompute after each proposed release. Disk and the stored permit costs stay unchanged.
 
+### Waiting for room
+
+`admit_until` attempts admission immediately. On a temporary refusal it drops the transaction, waits for a signal or a retry interval and makes a fresh decision before the monotonic deadline. It returns the last refusal at expiry. A request larger than the entire budget returns immediately. Errors propagate. The deadline bounds retries. It cannot interrupt an in-progress ledger operation. The macOS waiter listens for normal and warning memory pressure and rechecks at most every 25 ms while waiting, including for releases by other processes. No queue order is guaranteed.
+
 ### Reading the machine
 
 The macOS adapter reads physical memory (`hw.memsize`), the pressure level, each holder's `phys_footprint` (`proc_pid_rusage`), a process's start time (`proc_pidinfo`) and the free disk with `statfs`, `f_bavail × f_bsize`. Purgeable space is not counted: it is freed when the system decides, not when damper admits, and it was 0.4% of the free space when measured. On Linux and Windows the adapter is `UnsupportedSystem`, a constant error, and the code builds and lints there; their adapters come later.

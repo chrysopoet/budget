@@ -7,7 +7,79 @@ use damper::{
 };
 use damper_testkit::{FakeSystem, MemoryHold, MemoryLedger};
 
+use std::time::{Duration, Instant};
+
 const GIB: u64 = 1 << 30;
+
+struct Clock<F> {
+    now: Instant,
+    wakes: u32,
+    change: F,
+}
+
+impl<F: FnMut(u32)> damper::Wait for Clock<F> {
+    fn now(&self) -> Instant {
+        self.now
+    }
+
+    fn wait_until(&mut self, deadline: Instant) {
+        self.now = deadline.min(self.now + Duration::from_secs(1));
+        self.wakes += 1;
+        (self.change)(self.wakes);
+    }
+}
+
+#[test]
+fn waiting_rechecks_pressure_and_released_permits_outside_the_transaction() {
+    let m = machine();
+    let mut held = Some(admitted(
+        m.damper.admit(&request("a", Class::Real, 8)).unwrap(),
+    ));
+    m.system.set_pressure(Pressure::Critical);
+    let mut clock = Clock {
+        now: Instant::now(),
+        wakes: 0,
+        change: |wake| match wake {
+            1 => m.system.set_pressure(Pressure::Normal),
+            2 => held.take().unwrap().release().unwrap(),
+            _ => panic!("unexpected wait"),
+        },
+    };
+    let deadline = clock.now + Duration::from_secs(3);
+    let work = request("b", Class::Real, 1);
+    let permit = admitted(m.damper.admit_until(&work, deadline, &mut clock).unwrap());
+    assert_eq!(clock.wakes, 2);
+    assert_eq!(live(&m), vec![permit.id().clone()]);
+}
+
+#[test]
+fn expiry_returns_the_last_refusal_and_never_reserves_after_the_deadline() {
+    let m = machine();
+    let mut held = Some(admitted(
+        m.damper.admit(&request("a", Class::Real, 8)).unwrap(),
+    ));
+    m.system.set_pressure(Pressure::Critical);
+    let mut clock = Clock {
+        now: Instant::now(),
+        wakes: 0,
+        change: |wake| match wake {
+            1 => m.system.set_pressure(Pressure::Normal),
+            2 => drop(held.take()),
+            _ => panic!("unexpected wait"),
+        },
+    };
+    let deadline = clock.now + Duration::from_millis(1500);
+    let work = request("b", Class::Real, 1);
+    let last = refused(m.damper.admit_until(&work, deadline, &mut clock).unwrap());
+    assert_eq!(last.reason, Reason::MemoryBudget);
+    assert_eq!(clock.now, deadline);
+    assert!(live(&m).is_empty());
+    let large = request("big", Class::Real, 9);
+    let later = deadline + Duration::from_secs(1);
+    let permanent = refused(m.damper.admit_until(&large, later, &mut clock).unwrap());
+    assert_eq!(permanent.reason, Reason::TooLarge);
+    assert_eq!(clock.wakes, 2);
+}
 
 /// 8 GiB of memory with 2 GiB reserved, and 10 GiB of disk with 2 GiB reserved, on the fake
 /// machine's 16 GiB and 100 GiB free.

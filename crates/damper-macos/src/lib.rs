@@ -16,6 +16,11 @@ use std::path::PathBuf;
 
 use damper::{Error, ProcessInfo, Reading, System};
 
+#[cfg(target_os = "macos")]
+mod wait;
+#[cfg(target_os = "macos")]
+pub use wait::MacWait;
+
 /// The machine, read from the macOS kernel. Free disk is read on the volume of one path.
 #[derive(Debug, Clone)]
 pub struct MacSystem {

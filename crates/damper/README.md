@@ -19,6 +19,7 @@ match damper.admit(&request)? {
 
 | `Damper` call | Does |
 |---|---|
+| `admit_until(request, deadline, wait)` | Try immediately, then retry temporary refusals before a monotonic deadline. Returns the last refusal at expiry. On macOS use `damper_macos::MacWait::new()` for pressure notifications and periodic checks for released permits. |
 | `admit(request)` | A `Permit` held by this process, or a `Refusal`. The permit is freed by `release()`, by `Drop`, or when the process ends |
 | `admit_for(request, pid)` | The same for another running process, as a `Record`; freed by `release(id)` or when that process ends. `NoSuchProcess` when it is not running |
 | `release(id)` | Frees one permit, whoever holds it |

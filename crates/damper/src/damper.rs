@@ -1,12 +1,22 @@
 //! The interface a caller uses: admit, release, list and clear, over a ledger and a system.
 
 use std::fmt;
+use std::time::Instant;
 
 use crate::decide::{decide, total};
 use crate::{
     Budget, BudgetSpec, Cost, Error, Hold, Holder, Ledger, NewPermit, PermitId, Reading, Record,
     Refusal, Request, Session, System,
 };
+
+/// A monotonic clock and a way to sleep until admission may change.
+pub trait Wait {
+    /// Current time on the same clock as the deadline.
+    fn now(&self) -> Instant;
+
+    /// Return on a potential change or at the deadline. Spurious wakeups are allowed.
+    fn wait_until(&mut self, deadline: Instant);
+}
 
 /// The answer to a request: a permit, or a refusal.
 #[derive(Debug)]
@@ -118,6 +128,29 @@ impl<L: Ledger, S: System> Damper<L, S> {
                 })
             }
         })
+    }
+
+    /// Try once immediately. Retry temporary refusals on wakeups before the deadline.
+    /// No transaction is held while sleeping. On expiry return the last refusal.
+    pub fn admit_until(
+        &self,
+        request: &Request,
+        deadline: Instant,
+        wait: &mut impl Wait,
+    ) -> Result<Admission<Permit<L::Hold>>, Error> {
+        loop {
+            let answer = self.admit(request)?;
+            let Admission::Refused(ref refusal) = answer else {
+                return Ok(answer);
+            };
+            if refusal.reason == crate::Reason::TooLarge || wait.now() >= deadline {
+                return Ok(answer);
+            }
+            wait.wait_until(deadline);
+            if wait.now() >= deadline {
+                return Ok(answer);
+            }
+        }
     }
 
     /// Asks to start the work of `request` for the process `pid`. An admitted permit lives until it is

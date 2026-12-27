@@ -11,6 +11,8 @@ damper = { path = "../damper" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
+block2 = "0.6"
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "block2"] }
 
 [dev-dependencies]
 damper-testkit = { path = "../damper-testkit" }

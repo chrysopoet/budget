@@ -45,7 +45,7 @@ mod request;
 mod system;
 
 pub use budget::{Amount, Budget, BudgetSpec, Field};
-pub use damper::{Admission, Damper, Permit, PermitStatus, Status};
+pub use damper::{Admission, Damper, Permit, PermitStatus, Status, Wait};
 pub use decide::{Reason, Refusal};
 pub use error::Error;
 pub use inspect::{Footprint, Inspection, Life, Observed, Preview};
