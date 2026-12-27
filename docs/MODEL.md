@@ -15,9 +15,8 @@ No goal recorded.
 
 ### Later
 
-- `chrysopoet/damper/admission-replay` Replay model, build and branch admission under pressure
-- `chrysopoet/damper/admission-observations` Explain the difference between a feasible forecast and actual admission · after `chrysopoet/damper/admission-replay`
-- `chrysopoet/damper/warm-reserve` Choose when to give model memory back to the verifier · after `chrysopoet/damper/admission-replay`
+- `chrysopoet/damper/admission-observations` Explain the difference between a feasible forecast and actual admission
+- `chrysopoet/damper/warm-reserve` Choose when to give model memory back to the verifier
 - `chrysopoet/damper/linux-adapter` The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs
 - `chrysopoet/damper/windows-adapter` The Windows adapter: memory, the low-memory notification, process start times and free disk · after `chrysopoet/damper/linux-adapter`
 - `chrysopoet/damper/power-policy` Estimate when thermal or battery pressure changes admission · after `chrysopoet/damper/warm-reserve`

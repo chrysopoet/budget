@@ -19,18 +19,9 @@ namespace = "chrysopoet/damper"
 # ---- later
 
 [[item]]
-id = "chrysopoet/damper/admission-replay"
-horizon = "later"
-title = "Replay model, build and branch admission under pressure"
-design = '''
-Replay the same peak traces with a slow build and an idle model. Check that shared pages count once and a queued job eventually starts within the common budget.
-'''
-
-[[item]]
 id = "chrysopoet/damper/admission-observations"
 horizon = "later"
 title = "Explain the difference between a feasible forecast and actual admission"
-after = ["chrysopoet/damper/admission-replay"]
 design = '''
 Capture queue, admit, refuse and release intervals for model, index and compiler requests under a common budget. Reconcile a late child exit and a withdrawn reservation. A low simulated cost never creates a permit. Replay denied and deferred operations without changing live state.
 '''
@@ -39,7 +30,6 @@ Capture queue, admit, refuse and release intervals for model, index and compiler
 id = "chrysopoet/damper/warm-reserve"
 horizon = "later"
 title = "Choose when to give model memory back to the verifier"
-after = ["chrysopoet/damper/admission-replay"]
 design = '''
 Replay generation, compilation, repair and idle intervals with one shared limit. Compare unload, bounded warm reserve and full retention. Account for reload latency, missed deadlines and starvation. Refuse admission when observed headroom cannot cover the transition.
 '''
