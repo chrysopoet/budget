@@ -155,12 +155,12 @@ fn json_error(output: &Output, exit: i32, code: &str) -> Json {
     value
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 fn this_pid() -> String {
     std::process::id().to_string()
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn list_admit_and_release_print_json_that_matches_the_schema() {
     let machine = Machine::new("admit");
@@ -237,7 +237,7 @@ fn list_admit_and_release_print_json_that_matches_the_schema() {
     assert_eq!(listed["permits"], Json::Array(vec![]));
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn a_refusal_prints_its_reason_on_standard_output_and_exits_3() {
     let machine = Machine::new("refused");
@@ -260,7 +260,7 @@ fn a_refusal_prints_its_reason_on_standard_output_and_exits_3() {
     assert!(stdout(&text).contains("refused"), "{}", stdout(&text));
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn a_permit_bound_to_a_process_is_freed_when_the_process_is_killed() {
     let machine = Machine::new("killed");
@@ -304,7 +304,7 @@ fn a_permit_bound_to_a_process_is_freed_when_the_process_is_killed() {
     );
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 #[test]
 fn another_system_is_reported_as_unsupported() {
     let machine = Machine::new("unsupported");

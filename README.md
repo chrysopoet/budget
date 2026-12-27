@@ -22,7 +22,7 @@ A program asks before each unit of work, with its class, what it uses now and wh
 
 ### Install
 
-You need Rust 1.89 or newer, with `cargo`. Its behaviour is verified on macOS. Linux and Windows build, and the command reports that their machine cannot be read yet; Windows is checked only under Wine.
+You need Rust 1.89 or newer with `cargo`. Admission works on macOS and Linux with readable PSI and unified cgroup v2. Linux tests ran in an ARM64 VM. Windows is checked only under Wine and supports ledger-only commands.
 
 ```sh
 git clone https://github.com/chrysopoet/damper
@@ -59,7 +59,7 @@ fn main() -> Result<(), damper::Error> {
 }
 ```
 
-From a shell, on macOS, a permit is held for the shell until it is released or the shell ends:
+On macOS and Linux a permit is held for the shell until it is released or the shell ends.
 
 ```sh
 damper inspect
@@ -77,7 +77,7 @@ fi
 
 Exit 3 means no permit. Check the refusal, release any suggested permits only once their work ends, then retry. Without `--pid`, the parent process holds the permit. A short-lived wrapper can end too early. The library's `admit` holds a lock until release, drop or process exit. Use `admit_for` for another process.
 
-On macOS, `inspect` leaves records intact. Admission and `list` reclaim ended permits and count uncertain ones. Footprint describes an observed process, separate from its estimate. Lock records have no stored start time. For a budget explanation add `--preview` to an admission without `--pid`. The real request checks again.
+`inspect` leaves records intact. Admission and `list` reclaim ended permits and count uncertain ones. Footprint describes an observed process, separate from its estimate. Linux reports approximate RSS. Lock records have no stored start time. For a budget explanation add `--preview` to an admission without `--pid`. The real request checks again.
 
 Restore unreadable records from backup or review **every** permit with `damper clear --preview --json`. To remove the entire reviewed set use `damper clear --yes --expect MARKER`. A changed selection requires fresh review. Plain `--yes` accepts the current set. Release and clear also work without macOS machine readings.
 
@@ -85,6 +85,6 @@ Restore unreadable records from backup or review **every** permit with `damper c
 
 - **Commands and formats:** `damper --help` lists the commands, and `damper schema` prints the config file's form, every `--json` output and every error code. `cargo doc --open` documents the library.
 - **Decisions:** the design is in [`docs/adr/`](docs/adr/), starting with [ADR xnuu](docs/adr/2026-12-16-002606-xnuu-damper-one-machine-wide-budget-of-memory-and-disk-with-permi.md).
-- **Crates:** each has its own README in [`crates/`](crates/): [core](crates/damper/README.md), [file ledger and settings](crates/damper-fs/README.md), [macOS machine](crates/damper-macos/README.md), [command](crates/damper-cli/README.md), [test kit](crates/damper-testkit/README.md), [consumer test](crates/damper-consumer/README.md).
+- Read the [core](crates/damper/README.md), [file ledger and settings](crates/damper-fs/README.md), [macOS machine](crates/damper-macos/README.md), [Linux machine](crates/damper-linux/README.md), [command](crates/damper-cli/README.md), [test kit](crates/damper-testkit/README.md) and [consumer test](crates/damper-consumer/README.md) guides.
 
 ## License

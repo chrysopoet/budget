@@ -16,7 +16,7 @@ pub enum Error {
     NoSuchPermit(String),
     /// No running process has this id, so no permit can be bound to it.
     NoSuchProcess(u32),
-    /// damper cannot read this operating system yet. Only macOS has an adapter.
+    /// damper cannot read this operating system yet.
     UnsupportedSystem,
     /// Another process kept the ledger locked for longer than the wait allows.
     LedgerBusy,
@@ -72,7 +72,7 @@ impl fmt::Display for Error {
             Self::NoSuchProcess(pid) => write!(f, "no running process has the id {pid}"),
             Self::UnsupportedSystem => write!(
                 f,
-                "this operating system is not supported yet; only macOS can be read"
+                "this operating system is not supported yet. Use macOS or Linux"
             ),
             Self::LedgerBusy => write!(f, "the ledger of permits stayed locked by another process"),
             Self::LedgerCorrupt { path, detail } => {

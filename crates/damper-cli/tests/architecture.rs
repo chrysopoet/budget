@@ -12,10 +12,11 @@ fn allowed(crate_name: &str) -> &'static [&'static str] {
         "damper" => &[],
         "damper-fs" => &["damper"],
         "damper-macos" => &["damper"],
+        "damper-linux" => &["damper"],
         "damper-testkit" => &["damper"],
         // A stand-in for a product that depends on damper: its tests do the using.
         "damper-consumer" => &[],
-        "damper-cli" => &["damper", "damper-fs", "damper-macos"],
+        "damper-cli" => &["damper", "damper-fs", "damper-macos", "damper-linux"],
         other => panic!("crate '{other}' has no dependency rule; add one with its ADR"),
     }
 }
@@ -62,7 +63,7 @@ fn every_damper_crate_depends_only_on_its_allowed_crates() {
         );
         checked += 1;
     }
-    assert_eq!(checked, 6, "every crate in crates/ must have a rule");
+    assert_eq!(checked, 7, "every crate in crates/ must have a rule");
 }
 
 #[test]

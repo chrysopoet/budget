@@ -49,7 +49,7 @@ fn every_component_has_a_readme_that_the_main_readme_links() {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names.len(), 6, "found {names:?}");
+    assert_eq!(names.len(), 7, "found {names:?}");
     for name in names {
         let readme = repository().join("crates").join(&name).join("README.md");
         let text = fs::read_to_string(&readme)
@@ -92,7 +92,7 @@ fn the_readme_program_is_the_doc_test_of_the_core() {
 }
 
 /// The command example of the README runs, and each command in it succeeds.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn the_command_example_of_the_main_readme_runs() {
     use std::process::{Command, Stdio};

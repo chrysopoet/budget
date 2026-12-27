@@ -16,7 +16,7 @@ Use `--write-path DIR` with `admit`, `admit --preview` or `list` to select an ex
 
 - **Settings:** `list` and `admit` take `--memory`, `--memory-reserve`, `--disk` and `--disk-reserve`, which win over `DAMPER_<SETTING>`, then `~/.chrysopoet/damper/config.toml`, then the default.
 - **Exit codes:** 0 done; 1 a failure outside the request (`unsupported_system`, `ledger_busy`, `ledger_corrupt`, `system_unreadable`, `no_home`, `unusable`, `prompt`); 2 a wrong or refused request (`usage`, `invalid_request`, `invalid_budget`, `no_such_permit`, `no_such_process`, `no_terminal`, `not_confirmed`); **3 refused by the budget**, with the refusal on standard output; 130 interrupted; 141 output closed.
-- **Other systems:** `list` and `admit` fail with `unsupported_system` on Linux and Windows until their machine adapter exists. `release` and `clear` read only the ledger and work everywhere.
+- [Linux](../damper-linux/README.md) requires PSI and unified cgroup v2. Windows reports `unsupported_system` for `list` and `admit`. `release` and `clear` read only the ledger and work everywhere.
 
 ## Test
 
