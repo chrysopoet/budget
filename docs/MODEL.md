@@ -17,13 +17,13 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 ### Next
 
 - `chrysopoet/damper/footprint-in-decision` Count each holder's measured footprint in the decision, where it is larger than its permits · ready
-- `chrysopoet/damper/wait-for-room` Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit · after `chrysopoet/damper/footprint-in-decision`
-- `chrysopoet/damper/disk-per-volume` A disk budget per volume, named by the request · after `chrysopoet/damper/footprint-in-decision`
+- `chrysopoet/damper/wait-for-room` Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit · ready
+- `chrysopoet/damper/disk-per-volume` A disk budget per volume, named by the request · ready
 
 ### Later
 
 - `chrysopoet/damper/compounder-resources` Admit bounded operations under shared memory and disk limits
-- `chrysopoet/damper/admission-replay` Replay model, build and branch admission under pressure · after `chrysopoet/damper/footprint-in-decision`
+- `chrysopoet/damper/admission-replay` Replay model, build and branch admission under pressure
 - `chrysopoet/damper/admission-observations` Explain the difference between a feasible forecast and actual admission · after `chrysopoet/damper/admission-replay`
 - `chrysopoet/damper/warm-reserve` Choose when to give model memory back to the verifier · after `chrysopoet/damper/admission-replay`
 - `chrysopoet/damper/linux-adapter` The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs

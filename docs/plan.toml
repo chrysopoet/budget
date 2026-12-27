@@ -34,7 +34,6 @@ Today a consumer's own report replaces its permits when larger, and each holder'
 id = "chrysopoet/damper/wait-for-room"
 horizon = "next"
 title = "Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit"
-after = ["chrysopoet/damper/footprint-in-decision"]
 adr = ["chrysopoet/damper/xnuu"]
 design = '''
 A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
@@ -44,7 +43,6 @@ A caller now retries a refusal itself. An admit with a deadline re-decides when 
 id = "chrysopoet/damper/disk-per-volume"
 horizon = "next"
 title = "A disk budget per volume, named by the request"
-after = ["chrysopoet/damper/footprint-in-decision"]
 adr = ["chrysopoet/damper/xnuu"]
 design = '''
 A request names the path its work writes under; the system port reads that path's volume, and the ledger keeps one disk total per volume. Today every request is budgeted against the home volume. Rewrites ADR xnuu in place.
@@ -64,7 +62,6 @@ Accept proposed footprints and return admission, wait or refusal to the host. Re
 id = "chrysopoet/damper/admission-replay"
 horizon = "later"
 title = "Replay model, build and branch admission under pressure"
-after = ["chrysopoet/damper/footprint-in-decision"]
 design = '''
 Replay the same peak traces with a slow build and an idle model. Check that shared pages count once and a queued job eventually starts within the common budget.
 '''
