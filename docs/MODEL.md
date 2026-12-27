@@ -15,7 +15,6 @@ No goal recorded.
 
 ### Later
 
-- `chrysopoet/damper/compounder-resources` Admit bounded operations under shared memory and disk limits
 - `chrysopoet/damper/admission-replay` Replay model, build and branch admission under pressure
 - `chrysopoet/damper/admission-observations` Explain the difference between a feasible forecast and actual admission · after `chrysopoet/damper/admission-replay`
 - `chrysopoet/damper/warm-reserve` Choose when to give model memory back to the verifier · after `chrysopoet/damper/admission-replay`

@@ -19,14 +19,6 @@ namespace = "chrysopoet/damper"
 # ---- later
 
 [[item]]
-id = "chrysopoet/damper/compounder-resources"
-horizon = "later"
-title = "Admit bounded operations under shared memory and disk limits"
-design = '''
-Accept proposed footprints and return admission, wait or refusal to the host. Replay contention and cancellation. Verify a deferred operation holds no leaked reservation and a planner cannot override refusal. Exercise this optional adapter with a fixture for the Chrysopoet compounder-resources comparison.
-'''
-
-[[item]]
 id = "chrysopoet/damper/admission-replay"
 horizon = "later"
 title = "Replay model, build and branch admission under pressure"
