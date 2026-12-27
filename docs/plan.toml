@@ -17,15 +17,6 @@ namespace = "chrysopoet/damper"
 # ---- next
 
 [[item]]
-id = "chrysopoet/damper/wait-for-room"
-horizon = "next"
-title = "Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit"
-adr = ["chrysopoet/damper/xnuu"]
-design = '''
-A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
-'''
-
-[[item]]
 id = "chrysopoet/damper/disk-per-volume"
 horizon = "next"
 title = "A disk budget per volume, named by the request"

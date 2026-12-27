@@ -15,7 +15,6 @@ No goal recorded.
 
 ### Next
 
-- `chrysopoet/damper/wait-for-room` Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit · ready
 - `chrysopoet/damper/disk-per-volume` A disk budget per volume, named by the request · ready
 
 ### Later
