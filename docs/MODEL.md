@@ -13,10 +13,6 @@ No goal recorded.
 
 ## Plan
 
-### Next
-
-- `chrysopoet/damper/disk-per-volume` A disk budget per volume, named by the request · ready
-
 ### Later
 
 - `chrysopoet/damper/compounder-resources` Admit bounded operations under shared memory and disk limits

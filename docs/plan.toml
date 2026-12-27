@@ -16,15 +16,6 @@ namespace = "chrysopoet/damper"
 
 # ---- next
 
-[[item]]
-id = "chrysopoet/damper/disk-per-volume"
-horizon = "next"
-title = "A disk budget per volume, named by the request"
-adr = ["chrysopoet/damper/xnuu"]
-design = '''
-A request names the path its work writes under; the system port reads that path's volume, and the ledger keeps one disk total per volume. Today every request is budgeted against the home volume. Rewrites ADR xnuu in place.
-'''
-
 # ---- later
 
 [[item]]
