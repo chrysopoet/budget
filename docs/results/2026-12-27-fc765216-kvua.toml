@@ -1,0 +1,78 @@
+commit = "fc765216cbfc60a8bf86a0d84988b3a33e85bc6e"
+date = 2026-12-27
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::real_work_gets_the_reserve_and_speculation_never_does"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::memory_pressure_refuses_speculation_under_warn_and_everything_under_critical"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::the_fewest_lower_class_permits_are_named_newest_first"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::what_a_consumer_reports_using_replaces_its_permits_when_larger"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::a_permit_bound_to_a_process_is_freed_when_the_process_ends_or_its_id_is_reused"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::a_permit_is_freed_by_release_by_drop_by_its_holder_ending_and_by_clear"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::a_failing_ledger_or_machine_is_an_error_and_nothing_is_admitted"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-fs/tests/fs.rs::the_file_ledger_passes_the_ledger_contract"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-fs/tests/fs.rs::concurrent_requests_never_admit_more_than_the_budget"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-fs/tests/fs.rs::a_permit_is_freed_when_its_process_is_killed"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-fs/tests/fs.rs::a_flag_wins_over_the_environment_which_wins_over_the_config_file_which_wins_over_the_default"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-macos/src/lib.rs::the_mac_system_passes_the_system_contract"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-cli/tests/cli.rs::a_permit_bound_to_a_process_is_freed_when_the_process_is_killed"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-cli/tests/cli.rs::a_refusal_prints_its_reason_on_standard_output_and_exits_3"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-cli/tests/cli.rs::the_schema_lists_every_output_and_error_code_and_matches_its_snapshot"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-consumer/tests/consumer.rs::two_products_share_one_budget_and_speculation_gives_way"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper-cli/tests/architecture.rs::every_damper_crate_depends_only_on_its_allowed_crates"
+verdict = "pass"
+
+[[result]]
+check = "command ledgerbook summary --measurement damper-admit --batch last --observation admit_us --require-completed --require-median-at-most admit_us=1000"
+verdict = "pass"
+
+[[result]]
+check = "test crates/damper/tests/rules.rs::an_unrelated_process_adds_its_own_excess_until_its_identity_changes"
+verdict = "pass"
