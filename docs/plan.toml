@@ -19,14 +19,6 @@ namespace = "chrysopoet/damper"
 # ---- later
 
 [[item]]
-id = "chrysopoet/damper/admission-observations"
-horizon = "later"
-title = "Explain the difference between a feasible forecast and actual admission"
-design = '''
-Capture queue, admit, refuse and release intervals for model, index and compiler requests under a common budget. Reconcile a late child exit and a withdrawn reservation. A low simulated cost never creates a permit. Replay denied and deferred operations without changing live state.
-'''
-
-[[item]]
 id = "chrysopoet/damper/warm-reserve"
 horizon = "later"
 title = "Choose when to give model memory back to the verifier"

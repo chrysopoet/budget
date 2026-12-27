@@ -15,7 +15,6 @@ No goal recorded.
 
 ### Later
 
-- `chrysopoet/damper/admission-observations` Explain the difference between a feasible forecast and actual admission
 - `chrysopoet/damper/warm-reserve` Choose when to give model memory back to the verifier
 - `chrysopoet/damper/linux-adapter` The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs
 - `chrysopoet/damper/windows-adapter` The Windows adapter: memory, the low-memory notification, process start times and free disk · after `chrysopoet/damper/linux-adapter`
