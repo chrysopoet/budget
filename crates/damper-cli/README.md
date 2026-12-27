@@ -4,6 +4,8 @@ The `damper` command. It parses arguments, calls [`damper`](../damper/README.md)
 
 `damper --help` lists the commands and their flags, and `damper schema` prints the config file's form, every `--json` output and every error code; neither is copied here.
 
+Use `--write-path DIR` with `admit`, `admit --preview` or `list` to select an existing location for disk accounting. The default is the home volume. The list includes every permit and totals disk only for the selected volume. Memory is shared across volumes.
+
 | Command | Does |
 |---|---|
 | `list` | The budget, the machine and every permit, with each holder's footprint |

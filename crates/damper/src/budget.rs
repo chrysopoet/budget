@@ -243,6 +243,7 @@ mod tests {
             memory_total: 24 << 30,
             pressure: Pressure::Normal,
             disk_available: 500 << 30,
+            volume: None,
         }
     }
 

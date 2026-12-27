@@ -164,10 +164,23 @@ fn this_pid() -> String {
 #[test]
 fn list_admit_and_release_print_json_that_matches_the_schema() {
     let machine = Machine::new("admit");
+    let path = machine.home.to_str().unwrap();
+    json_error(
+        &machine.run(&[
+            "list",
+            "--write-path",
+            machine.home.join("absent").to_str().unwrap(),
+            "--json",
+        ]),
+        1,
+        "system_unreadable",
+    );
     let preview = json_out(
         &machine.run(&[
             "admit",
             "--preview",
+            "--write-path",
+            path,
             "--consumer",
             "indexer",
             "--each-memory",
@@ -181,7 +194,11 @@ fn list_admit_and_release_print_json_that_matches_the_schema() {
     assert_eq!(preview["fits"], true);
     let inspected = json_out(&machine.run(&["inspect", "--json"]), 0, "inspect");
     assert_eq!(inspected["permits"], Json::Array(vec![]));
-    let listed = json_out(&machine.run(&["list", "--json"]), 0, "list");
+    let listed = json_out(
+        &machine.run(&["list", "--write-path", path, "--json"]),
+        0,
+        "list",
+    );
     assert_eq!(listed["permits"], Json::Array(vec![]));
     assert!(listed["machine"]["memory_total"].as_u64().unwrap() > 0);
     assert!(listed["budget"]["memory"].as_u64().unwrap() > 0);

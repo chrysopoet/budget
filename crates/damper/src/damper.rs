@@ -203,7 +203,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
     pub fn preview(&self, request: &Request) -> Result<crate::Preview, Error> {
         crate::Preview::build(
             self.budget,
-            self.system.measure()?,
+            self.system.measure_at(request.write_path.as_deref())?,
             self.inspect()?,
             request,
         )
@@ -211,7 +211,12 @@ impl<L: Ledger, S: System> Damper<L, S> {
 
     /// The budget, the machine and every live permit.
     pub fn list(&self) -> Result<Status, Error> {
-        let reading = self.system.measure()?;
+        self.list_at(None)
+    }
+
+    /// Show all permits with reserved disk totaled for the requested volume.
+    pub fn list_at(&self, path: Option<&std::path::Path>) -> Result<Status, Error> {
+        let reading = self.system.measure_at(path)?;
         let budget = self.budget.resolve(&reading)?;
         let mut session = self.ledger.begin()?;
         let live = self.sweep(&mut session)?;
@@ -229,7 +234,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
         Ok(Status {
             budget,
             reading,
-            used: total(&live),
+            used: total(&live, reading.volume),
             permits,
         })
     }
@@ -244,7 +249,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
     /// open when the request fits so that the permit is written in it.
     fn decide(&self, request: &Request, holder: Holder) -> Result<Decided<L::Session<'_>>, Error> {
         let cost = request.cost()?;
-        let reading = self.system.measure()?;
+        let reading = self.system.measure_at(request.write_path.as_deref())?;
         let budget = self.budget.resolve(&reading)?;
         let mut session = self.ledger.begin()?;
         let live = self.sweep(&mut session)?;
@@ -252,6 +257,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
             return Ok(Decided::Refused(refusal));
         }
         let permit = NewPermit {
+            volume: reading.volume,
             consumer: request.consumer.clone(),
             class: request.class,
             cost,

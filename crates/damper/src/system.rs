@@ -27,6 +27,8 @@ impl Pressure {
 /// One reading of the machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reading {
+    /// Device holding the measured space, if the adapter identifies volumes.
+    pub volume: Option<u64>,
     /// Bytes of physical memory.
     pub memory_total: u64,
     /// The memory pressure now.
@@ -50,6 +52,14 @@ pub struct ProcessInfo {
 pub trait System {
     /// Reads the machine's memory, memory pressure and free disk now.
     fn measure(&self) -> Result<Reading, Error>;
+
+    /// Measure the volume at a path. Never silently substitute the default volume.
+    fn measure_at(&self, path: Option<&std::path::Path>) -> Result<Reading, Error> {
+        match path {
+            None => self.measure(),
+            Some(_) => Err(Error::UnsupportedSystem),
+        }
+    }
 
     /// The process with this id, or `None` when no running process has it. An error means the
     /// answer is not known, and a caller keeps what depends on the process.

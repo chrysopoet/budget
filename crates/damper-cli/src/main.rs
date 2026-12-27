@@ -107,6 +107,9 @@ enum Command {
     /// settings come from the flags, DAMPER_<SETTING>, then ~/.chrysopoet/damper/config.toml (its
     /// form: `damper schema`).
     List {
+        /// Existing path on the volume whose disk budget and totals to show.
+        #[arg(long)]
+        write_path: Option<PathBuf>,
         #[command(flatten)]
         budget: BudgetArgs,
     },
@@ -115,6 +118,9 @@ enum Command {
     /// start time: it is freed by `damper release`, or when the process ends. Sizes are bytes, or a
     /// number with B, KiB, MiB, GiB or TiB. macOS only for now.
     Admit {
+        /// Existing path on the volume this work writes to. Defaults to the home volume.
+        #[arg(long)]
+        write_path: Option<PathBuf>,
         /// Explain the current decision without reserving or reclaiming permits.
         #[arg(long, conflicts_with = "pid")]
         preview: bool,
@@ -280,7 +286,7 @@ fn home() -> Result<PathBuf, CliError> {
 }
 
 /// The damper of this machine: the ledger in the home directory, the macOS system with free disk
-/// read on the home volume, and the budget from the flags, the environment and the config file.
+/// defaulting to the home volume, and the budget from flags, the environment and the config file.
 fn machine(budget: &BudgetArgs) -> Result<Damper<FileLedger, MacSystem>, CliError> {
     let home = home()?;
     let system = MacSystem::new(&home)?;
@@ -338,8 +344,11 @@ fn run(command: Command) -> Result<Outcome, CliError> {
                 json: document,
             }))
         }
-        Command::List { budget } => Ok(Outcome::Done(output::listed(&machine(&budget)?.list()?))),
+        Command::List { budget, write_path } => Ok(Outcome::Done(output::listed(
+            &machine(&budget)?.list_at(write_path.as_deref())?,
+        ))),
         Command::Admit {
+            write_path,
             preview,
             consumer,
             class,
@@ -351,7 +360,7 @@ fn run(command: Command) -> Result<Outcome, CliError> {
             pid,
             budget,
         } => {
-            let request = Request::new(
+            let mut request = Request::new(
                 Consumer::parse(&consumer)?,
                 Class::parse(&class)?,
                 Cost::new(
@@ -364,6 +373,7 @@ fn run(command: Command) -> Result<Outcome, CliError> {
                 size(&now_memory, "--now-memory")?,
                 size(&now_disk, "--now-disk")?,
             ));
+            request.write_path = write_path;
             let damper = machine(&budget)?;
             if preview {
                 let result = damper.preview(&request)?;

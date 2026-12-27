@@ -10,9 +10,6 @@ repeat = 10
 warmup = 1
 timeout = "1m"
 
-[conditions]
-item = "chrysopoet/damper/footprint-in-decision"
-
 [conditions_from]
 commit = ["git", "rev-parse", "--short", "HEAD"]
 

@@ -17,6 +17,8 @@ match damper.admit(&request)? {
 }
 ```
 
+Use `request.writing_under(path)` to select the volume of an existing path and `list_at(Some(path))` to see its reserved totals. Set `Reading.volume` to a device ID in adapters that support paths. Ledger adapters must copy `NewPermit.volume` to `Record.volume`. For older records without an ID, use `None` to count their disk on every volume until release.
+
 | `Damper` call | Does |
 |---|---|
 | `admit_until(request, deadline, wait)` | Try immediately, then retry temporary refusals before a monotonic deadline. Returns the last refusal at expiry. On macOS use `damper_macos::MacWait::new()` for pressure notifications and periodic checks for released permits. |

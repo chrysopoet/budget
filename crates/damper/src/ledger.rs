@@ -69,6 +69,8 @@ impl Holder {
 /// A permit to be written into the ledger.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewPermit {
+    /// Device charged for disk, when known.
+    pub volume: Option<u64>,
     /// Who holds it.
     pub consumer: Consumer,
     /// How much its work matters.
@@ -82,6 +84,8 @@ pub struct NewPermit {
 /// A permit in the ledger.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
+    /// Device charged for disk. Unscoped records count on every volume.
+    pub volume: Option<u64>,
     /// Its id.
     pub id: PermitId,
     /// Who holds it.
@@ -94,6 +98,16 @@ pub struct Record {
     pub holder: Holder,
     /// Its place in the order permits were given: a later permit has a larger number.
     pub seq: u64,
+}
+
+impl Record {
+    /// Memory is shared by all volumes. A legacy record with no volume stays charged.
+    pub(crate) fn cost_on(&self, volume: Option<u64>) -> Cost {
+        match (self.volume, volume) {
+            (Some(held), Some(requested)) if held != requested => Cost::new(self.cost.memory, 0),
+            _ => self.cost,
+        }
+    }
 }
 
 /// A permit as the ledger finds it.

@@ -174,7 +174,7 @@ impl Preview {
             .filter(|p| p.life != Life::Ended)
             .collect();
         let refusal = decide(request, additional, &budget, &reading, &live).err();
-        let committed = used(&live, &[], &request.consumer, request.now);
+        let committed = used(&live, &[], request, reading.volume);
         let dropped: Vec<_> = live
             .iter()
             .enumerate()
@@ -185,7 +185,7 @@ impl Preview {
                     .then_some(i)
             })
             .collect();
-        let after_release = used(&live, &dropped, &request.consumer, request.now);
+        let after_release = used(&live, &dropped, request, reading.volume);
         let shortfall = committed
             .saturating_add(additional)
             .saturating_sub(limit(request.class, &budget));

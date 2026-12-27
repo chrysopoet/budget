@@ -235,6 +235,47 @@ fn the_fewest_lower_class_permits_are_named_newest_first() {
 }
 
 #[test]
+fn disk_follows_the_device_while_memory_remains_machine_wide() {
+    let m = machine();
+    m.system.set_volume("home", 1, 100 * GIB);
+    m.system.set_volume("build", 2, 100 * GIB);
+    m.system.set_volume("alias", 2, 100 * GIB);
+    m.system.set_volume("full", 3, 2 * GIB);
+    let work = |path: &str, disk| {
+        Request::new(
+            Consumer::parse("a").unwrap(),
+            Class::Real,
+            Cost::new(GIB, disk),
+        )
+        .writing_under(path)
+    };
+    let held = admitted(m.damper.admit(&work("build", 9 * GIB)).unwrap());
+    assert_eq!(held.record().volume, Some(2));
+    let next = work("alias", 2 * GIB);
+    assert_eq!(m.damper.preview(&next).unwrap().shortfall.disk, GIB);
+    assert_eq!(
+        refused(m.damper.admit(&next).unwrap()).reason,
+        Reason::DiskBudget
+    );
+    let other = admitted(m.damper.admit(&work("home", 4 * GIB)).unwrap());
+    assert_eq!(m.damper.list().unwrap().used, Cost::new(2 * GIB, 4 * GIB));
+    let status = m.damper.list_at(Some("alias".as_ref())).unwrap();
+    assert_eq!(status.used, Cost::new(2 * GIB, 9 * GIB));
+    let full = work("full", 1);
+    assert_eq!(
+        refused(m.damper.admit(&full).unwrap()).reason,
+        Reason::DiskSpace
+    );
+    let big = request("b", Class::Real, 7).writing_under("home");
+    assert_eq!(
+        refused(m.damper.admit(&big).unwrap()).reason,
+        Reason::MemoryBudget
+    );
+    assert!(m.damper.admit(&work("missing", 1)).is_err());
+    drop((held, other));
+}
+
+#[test]
 fn each_live_holder_costs_at_least_its_permits_and_at_least_its_footprint() {
     let m = machine();
     let pid = std::process::id();

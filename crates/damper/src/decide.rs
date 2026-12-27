@@ -1,9 +1,7 @@
 //! The rule that admits or refuses a request, given the budget, a reading of the machine and the
 //! permits held. It reads nothing itself, so every case is tested with plain values.
 
-use crate::{
-    Budget, Class, Consumer, Cost, Footprint, Observed, Pressure, Reading, Record, Request,
-};
+use crate::{Budget, Class, Cost, Footprint, Observed, Pressure, Reading, Record, Request};
 use std::collections::BTreeMap;
 
 /// The table of refusal reasons: one row per reason a caller can act on. It generates the enum, its
@@ -74,9 +72,9 @@ impl Refusal {
 }
 
 /// What every permit together holds.
-pub(crate) fn total(live: &[Observed]) -> Cost {
+pub(crate) fn total(live: &[Observed], volume: Option<u64>) -> Cost {
     live.iter().fold(Cost::ZERO, |sum, permit| {
-        sum.saturating_add(permit.record.cost)
+        sum.saturating_add(permit.record.cost_on(volume))
     })
 }
 
@@ -89,7 +87,12 @@ struct Usage {
 
 /// Recompute each holder's floor after any proposed releases. The caller's report can
 /// overlap the excess of its own holders, never that of an unrelated process.
-pub(crate) fn used(live: &[Observed], dropped: &[usize], consumer: &Consumer, now: Cost) -> Cost {
+pub(crate) fn used(
+    live: &[Observed],
+    dropped: &[usize],
+    request: &Request,
+    volume: Option<u64>,
+) -> Cost {
     let (mut others, mut own) = (Cost::ZERO, Cost::ZERO);
     let mut holders = BTreeMap::<u32, Usage>::new();
     for (index, permit) in live.iter().enumerate() {
@@ -102,11 +105,12 @@ pub(crate) fn used(live: &[Observed], dropped: &[usize], consumer: &Consumer, no
         if let Footprint::Bytes(bytes) = permit.footprint {
             holder.measured = holder.measured.max(bytes);
         }
-        if &record.consumer == consumer {
+        let cost = record.cost_on(volume);
+        if record.consumer == request.consumer {
             holder.includes_consumer = true;
-            own = own.saturating_add(record.cost);
+            own = own.saturating_add(cost);
         } else {
-            others = others.saturating_add(record.cost);
+            others = others.saturating_add(cost);
         }
     }
     for holder in holders.values() {
@@ -118,7 +122,7 @@ pub(crate) fn used(live: &[Observed], dropped: &[usize], consumer: &Consumer, no
         };
         charge.memory = charge.memory.saturating_add(excess);
     }
-    others.saturating_add(own.max(now))
+    others.saturating_add(own.max(request.now))
 }
 
 /// The indexes of `live` that a request of `class` may displace, newest first.
@@ -164,14 +168,14 @@ pub(crate) fn decide(
     }
     let limit = limit(request.class, budget);
     let fits = |dropped: &[usize]| {
-        used(live, dropped, &request.consumer, request.now)
+        used(live, dropped, request, reading.volume)
             .saturating_add(cost)
             .fits(limit)
     };
     if fits(&[]) {
         return Ok(());
     }
-    let after = used(live, &[], &request.consumer, request.now).saturating_add(cost);
+    let after = used(live, &[], request, reading.volume).saturating_add(cost);
     let reason = if after.memory > whole.memory {
         Reason::MemoryBudget
     } else if after.disk > whole.disk {
@@ -181,6 +185,12 @@ pub(crate) fn decide(
     };
     let mut dropped = Vec::new();
     for index in lower_class_newest_first(live, request.class) {
+        let held = live[index].record.cost_on(reading.volume);
+        if (after.disk <= limit.disk || held.disk == 0)
+            && (after.memory <= limit.memory || held.memory == 0)
+        {
+            continue;
+        }
         dropped.push(index);
         if fits(&dropped) {
             let to_drop = dropped.iter().map(|&i| live[i].record.clone()).collect();
