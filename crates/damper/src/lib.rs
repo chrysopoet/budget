@@ -41,6 +41,7 @@ mod decide;
 mod error;
 mod inspect;
 mod ledger;
+pub mod replay;
 mod request;
 mod system;
 
