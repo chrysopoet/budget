@@ -17,18 +17,6 @@ namespace = "chrysopoet/damper"
 # ---- next
 
 [[item]]
-id = "chrysopoet/damper/permit-child-readiness"
-horizon = "next"
-title = "Make the permit child handshake independent of test output formatting"
-evidence = "On macOS with RUST_TEST_THREADS=1 the damper-fs permit parent and child waited 120.04 s before the parent failed at fs.rs:179 with the child said nothing. The isolated default run passed in 0.01 s and default workspace verification passed. The parent matches only a line starting with held."
-acceptance = "The killed-process permit test passes under default and single-threaded test settings without waiting for the child sleep to expire."
-occurrences = 1
-observed = 2026-12-27
-design = '''
-Inspect the child output under both harness settings and use a separate readiness channel if the harness prefixes the message.
-'''
-
-[[item]]
 id = "chrysopoet/damper/closed-pipe-intermittent"
 horizon = "next"
 title = "Explain an intermittent success writing a closed pipe"

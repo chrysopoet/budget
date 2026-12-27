@@ -15,7 +15,6 @@ No goal recorded.
 
 ### Next
 
-- `chrysopoet/damper/permit-child-readiness` Make the permit child handshake independent of test output formatting · ready
 - `chrysopoet/damper/closed-pipe-intermittent` Explain an intermittent success writing a closed pipe · ready
 
 ### Later
