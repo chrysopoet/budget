@@ -186,9 +186,7 @@ impl Preview {
             })
             .collect();
         let after_release = used(&live, &dropped, request, reading.volume);
-        let shortfall = committed
-            .saturating_add(additional)
-            .saturating_sub(limit(request.class, &budget));
+        let shortfall = committed.shortfall(additional, limit(request.class, &budget));
         let disk_space_shortfall = additional
             .disk
             .saturating_sub(reading.disk_available.saturating_sub(budget.disk_reserve));

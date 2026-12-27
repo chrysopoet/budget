@@ -4,6 +4,13 @@ The core of damper: requests, the budget, the rule that admits or refuses, and `
 
 ## Use
 
+At the estimator boundary map allocated bytes to `units::Reservation`, measured
+residency to `units::Resident` and the machine limit to `units::Capacity`.
+Use an explicit byte, GB or GiB suffix. Each PID pays the larger of its summed
+reservations and measured footprint. Unknown residency leaves the reservation
+in force. Use `Duration` for elapsed time and add it to a monotonic `Instant`
+with `checked_add` for a deadline.
+
 For planned work, validate the footprint in the host and call `Damper::dispatch`
 at execution time. Only `Dispatch::Ready` permits work. Hold its permit through
 completion, including any cancellation cleanup. A wait reserves nothing. The

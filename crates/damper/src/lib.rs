@@ -44,6 +44,7 @@ mod ledger;
 pub mod replay;
 mod request;
 mod system;
+pub mod units;
 
 pub use budget::{Amount, Budget, BudgetSpec, Field};
 pub use damper::{Admission, Damper, Dispatch, Permit, PermitStatus, Status, Wait};

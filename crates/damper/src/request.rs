@@ -17,6 +17,14 @@ pub struct Cost {
 }
 
 impl Cost {
+    pub(crate) fn shortfall(self, extra: Cost, limit: Cost) -> Cost {
+        use crate::units::{Capacity, Reservation};
+        Cost::new(
+            Capacity(limit.memory).shortfall(Reservation(self.memory), Reservation(extra.memory)),
+            Capacity(limit.disk).shortfall(Reservation(self.disk), Reservation(extra.disk)),
+        )
+    }
+
     /// No memory and no disk.
     pub const ZERO: Cost = Cost { memory: 0, disk: 0 };
 

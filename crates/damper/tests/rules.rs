@@ -7,6 +7,20 @@ use damper::{
 };
 use damper_testkit::{FakeSystem, MemoryHold, MemoryLedger};
 
+#[test]
+fn adding_one_byte_beyond_the_maximum_is_a_real_shortfall() {
+    let mut budget = spec();
+    budget.set(Field::Memory, Amount::Bytes(u64::MAX));
+    let host = Damper::new(MemoryLedger::new(), FakeSystem::new(), budget);
+    let job = request("boundary", Class::Real, 1).now(Cost::new(u64::MAX - GIB + 1, 0));
+    let preview = host.preview(&job).unwrap();
+    assert_eq!(preview.shortfall.memory, 1);
+    assert_eq!(
+        refused(host.admit(&job).unwrap()).reason,
+        Reason::MemoryBudget
+    );
+}
+
 use std::time::{Duration, Instant};
 
 const GIB: u64 = 1 << 30;
