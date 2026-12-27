@@ -163,6 +163,56 @@ fn the_fewest_lower_class_permits_are_named_newest_first() {
 }
 
 #[test]
+fn each_live_holder_costs_at_least_its_permits_and_at_least_its_footprint() {
+    let m = machine();
+    let pid = std::process::id();
+    let first = admitted(m.damper.admit(&request("a", Class::Real, 1)).unwrap());
+    let second = admitted(
+        m.damper
+            .admit(&request("b", Class::Speculative, 2))
+            .unwrap(),
+    );
+    m.system.set_footprint(pid, Some(5 * GIB));
+    let exact = request("a", Class::Real, 3).now(Cost::new(3 * GIB, 0));
+    assert_eq!(m.damper.preview(&exact).unwrap().committed.memory, 5 * GIB);
+    drop(admitted(m.damper.admit(&exact).unwrap()));
+    let over = request("other", Class::Real, 4);
+    let preview = m.damper.preview(&over).unwrap();
+    assert_eq!(preview.shortfall.memory, GIB);
+    let refusal = refused(m.damper.admit(&over).unwrap());
+    assert_eq!(refusal.reason, Reason::MemoryBudget);
+    assert!(refusal.to_drop.is_empty(), "the same holder would remain");
+    m.system.set_footprint(pid, Some(GIB));
+    let large = request("other", Class::Real, 6);
+    assert_eq!(m.damper.preview(&large).unwrap().committed.memory, 3 * GIB);
+    assert_eq!(refused(m.damper.admit(&large).unwrap()).to_drop.len(), 1);
+    drop((first, second));
+}
+
+#[test]
+fn an_unrelated_process_adds_its_own_excess_until_its_identity_changes() {
+    let m = machine();
+    m.system.start_process(4242, 10);
+    let job = request("job", Class::Real, 1);
+    assert!(matches!(
+        m.damper.admit_for(&job, 4242).unwrap(),
+        Admission::Admitted(_)
+    ));
+    m.system.set_footprint(4242, Some(4 * GIB));
+    let own = admitted(m.damper.admit(&request("a", Class::Real, 1)).unwrap());
+    let next = request("a", Class::Real, 2).now(Cost::new(3 * GIB, 0));
+    assert_eq!(m.damper.preview(&next).unwrap().committed.memory, 7 * GIB);
+    assert_eq!(
+        refused(m.damper.admit(&next).unwrap()).reason,
+        Reason::MemoryBudget
+    );
+    m.system.start_process(4242, 11);
+    m.system.set_footprint(4242, Some(8 * GIB));
+    drop(admitted(m.damper.admit(&next).unwrap()));
+    drop(own);
+}
+
+#[test]
 fn what_a_consumer_reports_using_replaces_its_permits_when_larger() {
     let m = machine();
     let own = admitted(m.damper.admit(&request("indexer", Class::Real, 1)).unwrap());

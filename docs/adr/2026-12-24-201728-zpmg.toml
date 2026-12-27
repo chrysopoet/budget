@@ -3,3 +3,4 @@ area = "quality"
 [[claim]]
 id = "c1"
 text = "Boundary cases show that excess usage prevents over-admission and a smaller reading never reduces the reservation."
+check = "test crates/damper/tests/rules.rs::each_live_holder_costs_at_least_its_permits_and_at_least_its_footprint"

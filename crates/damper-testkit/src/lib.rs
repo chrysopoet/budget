@@ -213,6 +213,15 @@ impl FakeSystem {
         );
     }
 
+    /// Change the memory reading without changing the identity of a running process.
+    pub fn set_footprint(&self, pid: u32, bytes: Option<u64>) {
+        lock(&self.state)
+            .processes
+            .get_mut(&pid)
+            .expect("start the process before setting its footprint")
+            .footprint = bytes;
+    }
+
     /// Ends the process with this id.
     pub fn end_process(&self, pid: u32) {
         lock(&self.state).processes.remove(&pid);

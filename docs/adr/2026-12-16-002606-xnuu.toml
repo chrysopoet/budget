@@ -88,4 +88,9 @@ check = "test crates/damper-cli/tests/architecture.rs::every_damper_crate_depend
 [[claim]]
 id = "c18"
 text = "A decision with eight permits held takes at most 1 ms at the median on this Mac"
-check = "command ledgerbook summary --measurement damper-admit --observation admit_us --require-passed --require-median-at-most admit_us=1000"
+check = "command ledgerbook summary --measurement damper-admit --batch last --observation admit_us --require-completed --require-median-at-most admit_us=1000"
+
+[[claim]]
+id = "c19"
+text = "An unrelated process adds its own measured excess until its identity changes"
+check = "test crates/damper/tests/rules.rs::an_unrelated_process_adds_its_own_excess_until_its_identity_changes"

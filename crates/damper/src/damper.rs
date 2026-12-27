@@ -185,15 +185,12 @@ impl<L: Ledger, S: System> Damper<L, S> {
         drop(session);
         let permits = live
             .iter()
-            .map(|record| PermitStatus {
-                footprint: self
-                    .system
-                    .find_process(record.holder.pid())
-                    .ok()
-                    .flatten()
-                    .filter(|info| !matches!(record.holder,Holder::Process{started,..} if started!=info.started))
-                    .and_then(|info| info.footprint),
-                record: record.clone(),
+            .map(|permit| PermitStatus {
+                footprint: match permit.footprint {
+                    crate::Footprint::Bytes(bytes) => Some(bytes),
+                    _ => None,
+                },
+                record: permit.record.clone(),
             })
             .collect();
         Ok(Status {
@@ -233,21 +230,14 @@ impl<L: Ledger, S: System> Damper<L, S> {
     /// Removes the permits whose holders have ended, and returns the others. A lock that no process
     /// holds has ended; so has a process id with no process, or with a process that started at
     /// another time. When the system cannot say, the permit is kept.
-    fn sweep(&self, session: &mut L::Session<'_>) -> Result<Vec<Record>, Error> {
+    fn sweep(&self, session: &mut L::Session<'_>) -> Result<Vec<crate::Observed>, Error> {
         let mut live = Vec::new();
         for entry in session.entries()? {
-            let ended = match entry.record.holder {
-                Holder::Lock { .. } => !entry.lock_held,
-                Holder::Process { pid, started } => match self.system.find_process(pid) {
-                    Ok(None) => true,
-                    Ok(Some(info)) => info.started != started,
-                    Err(_) => false,
-                },
-            };
-            if ended {
-                session.remove(&entry.record.id)?;
+            let permit = crate::inspect::observe(&self.system, entry);
+            if permit.life == crate::Life::Ended {
+                session.remove(&permit.record.id)?;
             } else {
-                live.push(entry.record);
+                live.push(permit);
             }
         }
         Ok(live)

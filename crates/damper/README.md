@@ -22,7 +22,7 @@ match damper.admit(&request)? {
 | `admit(request)` | A `Permit` held by this process, or a `Refusal`. The permit is freed by `release()`, by `Drop`, or when the process ends |
 | `admit_for(request, pid)` | The same for another running process, as a `Record`; freed by `release(id)` or when that process ends. `NoSuchProcess` when it is not running |
 | `release(id)` | Frees one permit, whoever holds it |
-| `list()` | The budget in bytes, the machine's reading, the memory and disk in use, and each permit with its holder's footprint |
+| `list()` | The budget, machine reading, reserved totals and each permit's holder footprint. Use `preview()` for admission cost including excess memory once per process. |
 | `clear()` | Removes every permit, including one that cannot be read; how many there were |
 
 | Port | Is for | Adapters |

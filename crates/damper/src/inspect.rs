@@ -154,7 +154,6 @@ impl Preview {
             .permits
             .into_iter()
             .filter(|p| p.life != Life::Ended)
-            .map(|p| p.record)
             .collect();
         let refusal = decide(request, additional, &budget, &reading, &live).err();
         let committed = used(&live, &[], &request.consumer, request.now);
@@ -164,7 +163,7 @@ impl Preview {
             .filter_map(|(i, r)| {
                 refusal
                     .as_ref()
-                    .is_some_and(|f| f.to_drop.contains(r))
+                    .is_some_and(|f| f.to_drop.contains(&r.record))
                     .then_some(i)
             })
             .collect();
