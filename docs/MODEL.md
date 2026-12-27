@@ -17,7 +17,6 @@ No goal recorded.
 
 - `chrysopoet/damper/windows-adapter` The Windows adapter: memory, the low-memory notification, process start times and free disk
 - `chrysopoet/damper/power-policy` Estimate when thermal or battery pressure changes admission
-- `chrysopoet/damper/device-scheduling` Compare weighted device scheduling with equal splits
 
 ### Inbox
 
