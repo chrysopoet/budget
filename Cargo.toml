@@ -4,6 +4,7 @@ members = [
     "crates/damper",
     "crates/damper-fs",
     "crates/damper-macos",
+    "crates/damper-linux",
     "crates/damper-testkit",
     "crates/damper-consumer",
     "crates/damper-cli",

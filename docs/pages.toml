@@ -79,13 +79,17 @@ A request can name an existing write path. Without a path, the command uses the 
 
 ### Reading the machine
 
-The macOS adapter reads physical memory (`hw.memsize`), the pressure level, each holder's `phys_footprint` (`proc_pid_rusage`), a process's start time (`proc_pidinfo`) and the free disk with `fstatfs`, `f_bavail × f_bsize`. Purgeable space is not counted: it is freed when the system decides, not when damper admits, and it was 0.4% of the free space when measured. On Linux and Windows the adapter is `UnsupportedSystem`, a constant error, and the code builds and lints there; their adapters come later.
+The macOS adapter reads physical memory (`hw.memsize`), the pressure level, each holder's `phys_footprint` (`proc_pid_rusage`), a process's start time (`proc_pidinfo`) and the free disk with `fstatfs`, `f_bavail × f_bsize`. Purgeable space is not counted: it is freed when the system decides, not when damper admits, and it was 0.4% of the free space when measured. Windows reports UnsupportedSystem.
+
+Linux uses procfs, PSI and a unified cgroup v2 mount at /sys/fs/cgroup. Cap physical memory by the least visible memory.max and use the worst pressure of the machine and visible ancestors. Read free bytes with fstatvfs on the selected open descriptor. Bind a PID to boot time plus start ticks. RSS is an approximate resident count that includes shared pages. Use a single PID and cgroup namespace per ledger. Hidden ancestors, clock adjustments and tick resolution limit identity and budget accuracy.
+
+Use the ten-second pressure averages. Warn at some >= 10%, and give critical precedence at full >= 25%. In ARM Linux 6.18.60 Ledgerbook batches 20261227T091800-bfa9 and 20261227T091850-1bf1 a 48 MiB tmpfs write gave 0% without throttling, 14.95–16.14% with a 16 MiB high limit and active peer, and 28.99–32.61% throttled alone. Both counters moved together. The cutoffs separate these fixtures only. There was no OOM event. Missing pressure data refuses the reading.
 
 ### Interface and crates
 
 - **Library:** `Damper::new(ledger, system, budget)`, with `admit`, `admit_for` (on another process's behalf), `release`, `list` and `clear`. The ports are `Ledger` (with `Session` and `Hold`) and `System`.
 - **Command:** `damper list`, `admit` (bound to `--pid`, by default its caller), `release ID`, `clear` (the word `permits` typed, or `--yes`) and `schema`, each with `--json`. A refusal is printed on standard output and exits with **3**, damper's one product-specific exit code, so a script tells "refused by the budget" from a failure (1) and a wrong request (2).
-- **Crates:** `damper` (the core, no dependencies), `damper-fs` (the ledger, damper's place and the settings), `damper-macos` (the machine), `damper-testkit` (fakes and contract tests), `damper-consumer` (tests only, through the libraries) and `damper-cli` (the command, which nothing depends on).
+- **Crates:** `damper` (the core, no dependencies), `damper-fs` (the ledger, damper's place and the settings), `damper-macos` and `damper-linux` (native readings), `damper-testkit` (fakes and contract tests), `damper-consumer` (tests only, through the libraries) and `damper-cli` (the command, which nothing depends on).
 
 ### Stage, publishing, and other products
 
@@ -108,7 +112,7 @@ body = """
 - A decision costs a lock, a folder read and a few system calls. It must stay far below the cost of starting a unit of work, which a claim bounds.
 - Consumer reports and holder footprints correct low estimates. Several consumers can share one process, so the system can measure their combined footprint without distinguishing individual shares.
 - The caller must select an existing location on the intended device. Different volumes can still share backing storage, so every decision also checks current free space.
-- Until their adapters exist, Linux and Windows can release and clear permits, but not admit.
+- Windows can release and clear permits. Admission requires macOS or Linux with readable PSI and cgroup v2.
 
 """
 
@@ -123,7 +127,7 @@ body = """
 - **A daemon that owns the budget.** One more process to start, keep alive and secure, and its crash loses every permit. A locked folder gives the same one-at-a-time decisions with nothing running.
 - **Tokens, as the make jobserver does.** Tokens count work, not bytes, and a killed holder loses them.
 - **Adopting `memory-admission`.** One process, with no priority, no disk and no pressure level, and it admits when memory cannot be read.
-- **Kernel enforcement with cgroups.** Linux only, and it limits running work instead of deciding what starts. A Linux adapter may read PSI and cgroups later.
+- **Kernel enforcement with cgroups.** The Linux adapter reads limits and pressure. It never writes limits or moves processes.
 - **Free memory instead of the pressure level.** On macOS the compressor makes free memory misleading, as Apple's guidance says.
 - **Counting purgeable space as free.** It is freed when the system decides, not when work starts; counting it would admit writes the disk cannot take yet.
 - **Letting work through when the machine cannot be read.** A silent wrong answer; damper fails with `system_unreadable` instead.

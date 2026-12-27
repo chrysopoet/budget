@@ -19,7 +19,10 @@ use damper::{
     Request,
 };
 use damper_fs::{FileLedger, Place};
-use damper_macos::MacSystem;
+#[cfg(target_os = "linux")]
+use damper_linux::LinuxSystem as NativeSystem;
+#[cfg(not(target_os = "linux"))]
+use damper_macos::MacSystem as NativeSystem;
 
 use error::{CliError, EXIT_REFUSED};
 use output::Answer;
@@ -100,10 +103,10 @@ impl BudgetArgs {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Inspect live, ended, uncertain and unreadable permits without reclaiming them (macOS).
+    /// Inspect live, ended, uncertain and unreadable permits without reclaiming them (macOS and Linux).
     Inspect,
     /// Show the budget in bytes, the machine's memory, pressure and free disk, and every live
-    /// permit. Permits whose holders have ended are freed first. macOS only for now. The budget
+    /// permit. Permits whose holders have ended are freed first. On macOS and Linux the budget
     /// settings come from the flags, DAMPER_<SETTING>, then ~/.chrysopoet/damper/config.toml (its
     /// form: `damper schema`).
     List {
@@ -116,7 +119,7 @@ enum Command {
     /// Ask to start work for a process. Prints the permit, or the refusal with its reason and the
     /// permits to drop first, and exits 3 when refused. The permit is bound to the process and its
     /// start time: it is freed by `damper release`, or when the process ends. Sizes are bytes, or a
-    /// number with B, KiB, MiB, GiB or TiB. macOS only for now.
+    /// number with B, KiB, MiB, GiB or TiB. Available on macOS and Linux.
     Admit {
         /// Existing path on the volume this work writes to. Defaults to the home volume.
         #[arg(long)]
@@ -285,11 +288,11 @@ fn home() -> Result<PathBuf, CliError> {
     }
 }
 
-/// The damper of this machine: the ledger in the home directory, the macOS system with free disk
+/// The damper of this machine: the ledger in the home directory, the native system with free disk
 /// defaulting to the home volume, and the budget from flags, the environment and the config file.
-fn machine(budget: &BudgetArgs) -> Result<Damper<FileLedger, MacSystem>, CliError> {
+fn machine(budget: &BudgetArgs) -> Result<Damper<FileLedger, NativeSystem>, CliError> {
     let home = home()?;
-    let system = MacSystem::new(&home)?;
+    let system = NativeSystem::new(&home)?;
     let place = Place::for_home(&home);
     let spec = damper_fs::read_budget(&place, &budget.overrides())?;
     Ok(Damper::new(place.ledger(), system, spec))
@@ -332,7 +335,7 @@ fn run(command: Command) -> Result<Outcome, CliError> {
             let home = home()?;
             let damper = Damper::new(
                 Place::for_home(&home).ledger(),
-                MacSystem::new(&home)?,
+                NativeSystem::new(&home)?,
                 BudgetSpec::default(),
             );
             Ok(Outcome::Done(output::inspection(&damper.inspect()?)))

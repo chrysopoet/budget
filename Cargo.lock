@@ -229,6 +229,7 @@ dependencies = [
  "clap",
  "damper",
  "damper-fs",
+ "damper-linux",
  "damper-macos",
  "damper-testkit",
  "jsonschema",
@@ -254,6 +255,15 @@ dependencies = [
  "proptest",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "damper-linux"
+version = "0.1.0"
+dependencies = [
+ "damper",
+ "damper-testkit",
+ "libc",
 ]
 
 [[package]]
