@@ -9,14 +9,12 @@ Inspect a solution with `cr8ctl model show adr:ID`. Revise its Decision section 
 
 ## Goals
 
-- **Current** · `chrysopoet/damper/memory-admission` Account for actual holder memory in admission decisions
-  - [ ] `chrysopoet/damper/zpmg/c1` Boundary cases show that excess usage prevents over-admission and a smaller reading never reduces the reservation.
+No goal recorded.
 
 ## Plan
 
 ### Next
 
-- `chrysopoet/damper/footprint-in-decision` Count each holder's measured footprint in the decision, where it is larger than its permits · ready
 - `chrysopoet/damper/wait-for-room` Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit · ready
 - `chrysopoet/damper/disk-per-volume` A disk budget per volume, named by the request · ready
 
