@@ -15,8 +15,7 @@ No goal recorded.
 
 ### Later
 
-- `chrysopoet/damper/linux-adapter` The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs
-- `chrysopoet/damper/windows-adapter` The Windows adapter: memory, the low-memory notification, process start times and free disk · after `chrysopoet/damper/linux-adapter`
+- `chrysopoet/damper/windows-adapter` The Windows adapter: memory, the low-memory notification, process start times and free disk
 - `chrysopoet/damper/power-policy` Estimate when thermal or battery pressure changes admission
 - `chrysopoet/damper/device-scheduling` Compare weighted device scheduling with equal splits
 

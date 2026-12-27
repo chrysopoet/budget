@@ -19,19 +19,9 @@ namespace = "chrysopoet/damper"
 # ---- later
 
 [[item]]
-id = "chrysopoet/damper/linux-adapter"
-horizon = "later"
-title = "The Linux adapter: memory, pressure from PSI and cgroups, processes from /proc, free disk from statvfs"
-adr = ["chrysopoet/damper/xnuu"]
-design = '''
-Needs a real Linux machine for its behaviour, so it comes after the macOS work. Passes the system contract of damper-testkit. Pressure is mapped from PSI's memory some/full averages to warn and critical, a mapping to measure and record in ADR xnuu.
-'''
-
-[[item]]
 id = "chrysopoet/damper/windows-adapter"
 horizon = "later"
 title = "The Windows adapter: memory, the low-memory notification, process start times and free disk"
-after = ["chrysopoet/damper/linux-adapter"]
 adr = ["chrysopoet/damper/xnuu"]
 design = '''
 Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.
