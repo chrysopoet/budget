@@ -44,13 +44,30 @@ pub struct Observed {
     pub footprint: Footprint,
 }
 
-pub(crate) fn observe(system: &impl System, entry: Entry) -> Observed {
+/// Sample each PID once per inspection or decision. Check the recorded start time
+/// separately for every permit, even when two records share a PID.
+pub(crate) fn observer(system: &impl System) -> impl FnMut(Entry) -> Observed + '_ {
+    let mut processes = std::collections::BTreeMap::new();
+    move |entry| {
+        observe(entry, |pid| {
+            processes
+                .entry(pid)
+                .or_insert_with(|| system.find_process(pid))
+                .clone()
+        })
+    }
+}
+
+fn observe(
+    entry: Entry,
+    lookup: impl FnOnce(u32) -> Result<Option<crate::ProcessInfo>, Error>,
+) -> Observed {
     let holder = entry.record.holder;
     let locked = matches!(holder, Holder::Lock { .. });
     let (life, footprint) = if locked && !entry.lock_held {
         (Life::Ended, Footprint::Released)
     } else {
-        match system.find_process(holder.pid()) {
+        match lookup(holder.pid()) {
             Err(_) => (Life::Uncertain, Footprint::LookupFailed),
             Ok(None) => (Life::Ended, Footprint::Missing),
             Ok(Some(info)) if matches!(holder,Holder::Process{started,..} if started!=info.started) => {
@@ -99,8 +116,9 @@ impl Inspection {
                 .collect(),
             ..Self::default()
         };
+        let mut observe = observer(system);
         for entry in selection.entries {
-            let permit = observe(system, entry);
+            let permit = observe(entry);
             let sum = match permit.life {
                 Life::Live => &mut view.live,
                 Life::Ended => &mut view.ended,
@@ -154,21 +172,20 @@ impl Preview {
             .permits
             .into_iter()
             .filter(|p| p.life != Life::Ended)
-            .map(|p| p.record)
             .collect();
         let refusal = decide(request, additional, &budget, &reading, &live).err();
-        let committed = used(&live, &[], &request.consumer, request.now);
+        let committed = used(&live, &[], request, reading.volume);
         let dropped: Vec<_> = live
             .iter()
             .enumerate()
             .filter_map(|(i, r)| {
                 refusal
                     .as_ref()
-                    .is_some_and(|f| f.to_drop.contains(r))
+                    .is_some_and(|f| f.to_drop.contains(&r.record))
                     .then_some(i)
             })
             .collect();
-        let after_release = used(&live, &dropped, &request.consumer, request.now);
+        let after_release = used(&live, &dropped, request, reading.volume);
         let shortfall = committed
             .saturating_add(additional)
             .saturating_sub(limit(request.class, &budget));

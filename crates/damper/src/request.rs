@@ -139,6 +139,8 @@ impl fmt::Display for Consumer {
 /// A consumer's request to start more work.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
+    /// Existing path on the volume the work will write to. Defaults to the system's volume.
+    pub write_path: Option<std::path::PathBuf>,
     /// Who asks. Its permits are counted together.
     pub consumer: Consumer,
     /// How much the work matters.
@@ -157,12 +159,19 @@ impl Request {
     /// A request for one unit costing `each`, from a consumer that reports using nothing now.
     pub fn new(consumer: Consumer, class: Class, each: Cost) -> Request {
         Request {
+            write_path: None,
             consumer,
             class,
             now: Cost::ZERO,
             each,
             units: 1,
         }
+    }
+
+    /// Budget disk against the volume containing this existing path.
+    pub fn writing_under(mut self, path: impl Into<std::path::PathBuf>) -> Self {
+        self.write_path = Some(path.into());
+        self
     }
 
     /// The same request, for `units` units.

@@ -67,9 +67,19 @@ The ledger is a folder of files, `~/.chrysopoet/damper/ledger/`: a lock taken fo
 
 Each decision first removes the permits whose holder is gone. A holder that cannot be looked up keeps its permit, since an unknown holder is not a dead one, and a machine that cannot be read is an error, never a guess.
 
+For admission and preview, group the remaining permits by process ID. Charge the larger of their total memory reservation and the largest available footprint for that process. A missing reading leaves reservations intact. When a process holds permits for the requesting consumer, its excess counts toward that consumer’s current report to avoid charging it twice. Other processes keep their full charge. Recompute after each proposed release. Disk and the stored permit costs stay unchanged.
+
+### Waiting for room
+
+`admit_until` attempts admission immediately. On a temporary refusal it drops the transaction, waits for a signal or a retry interval and makes a fresh decision before the monotonic deadline. It returns the last refusal at expiry. A request larger than the entire budget returns immediately. Errors propagate. The deadline bounds retries. It cannot interrupt an in-progress ledger operation. The macOS waiter listens for normal and warning memory pressure and rechecks at most every 25 ms while waiting, including for releases by other processes. No queue order is guaranteed.
+
+### Disk by volume
+
+A request can name an existing write path. Without a path, the command uses the home directory. Read free space and the device ID from one open descriptor. Store only the ID with the permit. Apply disk budgets, reserves and current disk reports to that volume. Paths on the same device share a total. A record without a volume counts on every device until released. All memory remains machine-wide. A missing path is an error. Listing shows all live permits with disk totaled for the selected volume.
+
 ### Reading the machine
 
-The macOS adapter reads physical memory (`hw.memsize`), the pressure level, each holder's `phys_footprint` (`proc_pid_rusage`), a process's start time (`proc_pidinfo`) and the free disk with `statfs`, `f_bavail × f_bsize`. Purgeable space is not counted: it is freed when the system decides, not when damper admits, and it was 0.4% of the free space when measured. On Linux and Windows the adapter is `UnsupportedSystem`, a constant error, and the code builds and lints there; their adapters come later.
+The macOS adapter reads physical memory (`hw.memsize`), the pressure level, each holder's `phys_footprint` (`proc_pid_rusage`), a process's start time (`proc_pidinfo`) and the free disk with `fstatfs`, `f_bavail × f_bsize`. Purgeable space is not counted: it is freed when the system decides, not when damper admits, and it was 0.4% of the free space when measured. On Linux and Windows the adapter is `UnsupportedSystem`, a constant error, and the code builds and lints there; their adapters come later.
 
 ### Interface and crates
 
@@ -96,8 +106,8 @@ body = """
 - Every program on the machine that asks shares one budget, and a crash frees what it held without anyone cleaning up.
 - A program that does not ask is not counted. damper admits; it enforces nothing, and the pressure level is what catches the rest.
 - A decision costs a lock, a folder read and a few system calls. It must stay far below the cost of starting a unit of work, which a claim bounds.
-- Costs are the caller's estimates. What a consumer reports using corrects an estimate that is too low; using each holder's footprint in the decision itself is later work.
-- The free disk is read on one volume, the home directory's. Work on another volume is budgeted against the home volume's free space until volumes are their own budgets.
+- Consumer reports and holder footprints correct low estimates. Several consumers can share one process, so the system can measure their combined footprint without distinguishing individual shares.
+- The caller must select an existing location on the intended device. Different volumes can still share backing storage, so every decision also checks current free space.
 - Until their adapters exist, Linux and Windows can release and clear permits, but not admit.
 
 """

@@ -1,12 +1,22 @@
 //! The interface a caller uses: admit, release, list and clear, over a ledger and a system.
 
 use std::fmt;
+use std::time::Instant;
 
 use crate::decide::{decide, total};
 use crate::{
     Budget, BudgetSpec, Cost, Error, Hold, Holder, Ledger, NewPermit, PermitId, Reading, Record,
     Refusal, Request, Session, System,
 };
+
+/// A monotonic clock and a way to sleep until admission may change.
+pub trait Wait {
+    /// Current time on the same clock as the deadline.
+    fn now(&self) -> Instant;
+
+    /// Return on a potential change or at the deadline. Spurious wakeups are allowed.
+    fn wait_until(&mut self, deadline: Instant);
+}
 
 /// The answer to a request: a permit, or a refusal.
 #[derive(Debug)]
@@ -120,6 +130,29 @@ impl<L: Ledger, S: System> Damper<L, S> {
         })
     }
 
+    /// Try once immediately. Retry temporary refusals on wakeups before the deadline.
+    /// No transaction is held while sleeping. On expiry return the last refusal.
+    pub fn admit_until(
+        &self,
+        request: &Request,
+        deadline: Instant,
+        wait: &mut impl Wait,
+    ) -> Result<Admission<Permit<L::Hold>>, Error> {
+        loop {
+            let answer = self.admit(request)?;
+            let Admission::Refused(ref refusal) = answer else {
+                return Ok(answer);
+            };
+            if refusal.reason == crate::Reason::TooLarge || wait.now() >= deadline {
+                return Ok(answer);
+            }
+            wait.wait_until(deadline);
+            if wait.now() >= deadline {
+                return Ok(answer);
+            }
+        }
+    }
+
     /// Asks to start the work of `request` for the process `pid`. An admitted permit lives until it is
     /// released by id, or the process ends. A process that reuses the id later does not keep it.
     pub fn admit_for(&self, request: &Request, pid: u32) -> Result<Admission<Record>, Error> {
@@ -170,7 +203,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
     pub fn preview(&self, request: &Request) -> Result<crate::Preview, Error> {
         crate::Preview::build(
             self.budget,
-            self.system.measure()?,
+            self.system.measure_at(request.write_path.as_deref())?,
             self.inspect()?,
             request,
         )
@@ -178,28 +211,30 @@ impl<L: Ledger, S: System> Damper<L, S> {
 
     /// The budget, the machine and every live permit.
     pub fn list(&self) -> Result<Status, Error> {
-        let reading = self.system.measure()?;
+        self.list_at(None)
+    }
+
+    /// Show all permits with reserved disk totaled for the requested volume.
+    pub fn list_at(&self, path: Option<&std::path::Path>) -> Result<Status, Error> {
+        let reading = self.system.measure_at(path)?;
         let budget = self.budget.resolve(&reading)?;
         let mut session = self.ledger.begin()?;
         let live = self.sweep(&mut session)?;
         drop(session);
         let permits = live
             .iter()
-            .map(|record| PermitStatus {
-                footprint: self
-                    .system
-                    .find_process(record.holder.pid())
-                    .ok()
-                    .flatten()
-                    .filter(|info| !matches!(record.holder,Holder::Process{started,..} if started!=info.started))
-                    .and_then(|info| info.footprint),
-                record: record.clone(),
+            .map(|permit| PermitStatus {
+                footprint: match permit.footprint {
+                    crate::Footprint::Bytes(bytes) => Some(bytes),
+                    _ => None,
+                },
+                record: permit.record.clone(),
             })
             .collect();
         Ok(Status {
             budget,
             reading,
-            used: total(&live),
+            used: total(&live, reading.volume),
             permits,
         })
     }
@@ -214,7 +249,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
     /// open when the request fits so that the permit is written in it.
     fn decide(&self, request: &Request, holder: Holder) -> Result<Decided<L::Session<'_>>, Error> {
         let cost = request.cost()?;
-        let reading = self.system.measure()?;
+        let reading = self.system.measure_at(request.write_path.as_deref())?;
         let budget = self.budget.resolve(&reading)?;
         let mut session = self.ledger.begin()?;
         let live = self.sweep(&mut session)?;
@@ -222,6 +257,7 @@ impl<L: Ledger, S: System> Damper<L, S> {
             return Ok(Decided::Refused(refusal));
         }
         let permit = NewPermit {
+            volume: reading.volume,
             consumer: request.consumer.clone(),
             class: request.class,
             cost,
@@ -233,21 +269,15 @@ impl<L: Ledger, S: System> Damper<L, S> {
     /// Removes the permits whose holders have ended, and returns the others. A lock that no process
     /// holds has ended; so has a process id with no process, or with a process that started at
     /// another time. When the system cannot say, the permit is kept.
-    fn sweep(&self, session: &mut L::Session<'_>) -> Result<Vec<Record>, Error> {
+    fn sweep(&self, session: &mut L::Session<'_>) -> Result<Vec<crate::Observed>, Error> {
         let mut live = Vec::new();
+        let mut observe = crate::inspect::observer(&self.system);
         for entry in session.entries()? {
-            let ended = match entry.record.holder {
-                Holder::Lock { .. } => !entry.lock_held,
-                Holder::Process { pid, started } => match self.system.find_process(pid) {
-                    Ok(None) => true,
-                    Ok(Some(info)) => info.started != started,
-                    Err(_) => false,
-                },
-            };
-            if ended {
-                session.remove(&entry.record.id)?;
+            let permit = observe(entry);
+            if permit.life == crate::Life::Ended {
+                session.remove(&permit.record.id)?;
             } else {
-                live.push(entry.record);
+                live.push(permit);
             }
         }
         Ok(live)

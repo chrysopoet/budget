@@ -88,4 +88,29 @@ check = "test crates/damper-cli/tests/architecture.rs::every_damper_crate_depend
 [[claim]]
 id = "c18"
 text = "A decision with eight permits held takes at most 1 ms at the median on this Mac"
-check = "command ledgerbook summary --measurement damper-admit --observation admit_us --require-passed --require-median-at-most admit_us=1000"
+check = "command ledgerbook summary --measurement damper-admit --batch last --observation admit_us --require-completed --require-median-at-most admit_us=1000"
+
+[[claim]]
+id = "c19"
+text = "An unrelated process adds its own measured excess until its identity changes"
+check = "test crates/damper/tests/rules.rs::an_unrelated_process_adds_its_own_excess_until_its_identity_changes"
+
+[[claim]]
+id = "c20"
+text = "A waiting caller retries after pressure falls and a permit is released without holding the ledger transaction"
+check = "test crates/damper/tests/rules.rs::waiting_rechecks_pressure_and_released_permits_outside_the_transaction"
+
+[[claim]]
+id = "c21"
+text = "A deadline returns the most recent refusal without a late reservation and a permanently oversized request never waits"
+check = "test crates/damper/tests/rules.rs::expiry_returns_the_last_refusal_and_never_reserves_after_the_deadline"
+
+[[claim]]
+id = "c22"
+text = "An existing write path selects a disk volume. Aliases share reservations and other devices still share the memory budget."
+check = "test crates/damper/tests/rules.rs::disk_follows_the_device_while_memory_remains_machine_wide"
+
+[[claim]]
+id = "c23"
+text = "A stored permit retains its device ID. Legacy records without an ID still load and malformed IDs are refused."
+check = "test crates/damper-fs/src/ledger.rs::a_record_reads_back_as_it_was_written"

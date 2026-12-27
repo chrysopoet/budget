@@ -17,12 +17,15 @@ match damper.admit(&request)? {
 }
 ```
 
+Use `request.writing_under(path)` to select the volume of an existing path and `list_at(Some(path))` to see its reserved totals. Set `Reading.volume` to a device ID in adapters that support paths. Ledger adapters must copy `NewPermit.volume` to `Record.volume`. For older records without an ID, use `None` to count their disk on every volume until release.
+
 | `Damper` call | Does |
 |---|---|
+| `admit_until(request, deadline, wait)` | Try immediately, then retry temporary refusals before a monotonic deadline. Returns the last refusal at expiry. On macOS use `damper_macos::MacWait::new()` for pressure notifications and periodic checks for released permits. |
 | `admit(request)` | A `Permit` held by this process, or a `Refusal`. The permit is freed by `release()`, by `Drop`, or when the process ends |
 | `admit_for(request, pid)` | The same for another running process, as a `Record`; freed by `release(id)` or when that process ends. `NoSuchProcess` when it is not running |
 | `release(id)` | Frees one permit, whoever holds it |
-| `list()` | The budget in bytes, the machine's reading, the memory and disk in use, and each permit with its holder's footprint |
+| `list()` | The budget, machine reading, reserved totals and each permit's holder footprint. Use `preview()` for admission cost including excess memory once per process. |
 | `clear()` | Removes every permit, including one that cannot be read; how many there were |
 
 | Port | Is for | Adapters |

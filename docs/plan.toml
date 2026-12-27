@@ -14,42 +14,7 @@ namespace = "chrysopoet/damper"
 
 # ---- goals
 
-[[goal]]
-id = "chrysopoet/damper/memory-admission"
-title = "Account for actual holder memory in admission decisions"
-adr = "chrysopoet/damper/zpmg"
-
 # ---- next
-
-[[item]]
-id = "chrysopoet/damper/footprint-in-decision"
-horizon = "next"
-title = "Count each holder's measured footprint in the decision, where it is larger than its permits"
-adr = ["chrysopoet/damper/xnuu"]
-delivers = ["chrysopoet/damper/zpmg/c1"]
-design = '''
-Today a consumer's own report replaces its permits when larger, and each holder's phys_footprint is only shown by list. Read the footprint of every live holder at each decision and count the larger of it and its permits, so an estimate that was too low is corrected without the consumer reporting. Measure the added cost of a decision with the damper-admit measurement before and after; the bound of claim c18 must still hold. Rewrites ADR xnuu in place.
-'''
-
-[[item]]
-id = "chrysopoet/damper/wait-for-room"
-horizon = "next"
-title = "Wait for room: an admit that waits, with a deadline, until a refusal would turn into a permit"
-after = ["chrysopoet/damper/footprint-in-decision"]
-adr = ["chrysopoet/damper/xnuu"]
-design = '''
-A caller now retries a refusal itself. An admit with a deadline re-decides when a permit is released or the pressure level falls (the macOS memory-pressure notification), and returns a permit or the last refusal at the deadline. Tested with the fake system's pressure and a fake clock.
-'''
-
-[[item]]
-id = "chrysopoet/damper/disk-per-volume"
-horizon = "next"
-title = "A disk budget per volume, named by the request"
-after = ["chrysopoet/damper/footprint-in-decision"]
-adr = ["chrysopoet/damper/xnuu"]
-design = '''
-A request names the path its work writes under; the system port reads that path's volume, and the ledger keeps one disk total per volume. Today every request is budgeted against the home volume. Rewrites ADR xnuu in place.
-'''
 
 # ---- later
 
@@ -65,7 +30,6 @@ Accept proposed footprints and return admission, wait or refusal to the host. Re
 id = "chrysopoet/damper/admission-replay"
 horizon = "later"
 title = "Replay model, build and branch admission under pressure"
-after = ["chrysopoet/damper/footprint-in-decision"]
 design = '''
 Replay the same peak traces with a slow build and an idle model. Check that shared pages count once and a queued job eventually starts within the common budget.
 '''
@@ -132,4 +96,18 @@ title = "Compare weighted device scheduling with equal splits"
 acceptance = "Synthetic cases cover unequal speeds, missing calibration, insufficient capacity and loss of a device. No device exceeds its budget and no work is duplicated or lost."
 design = '''
 Helios priority 6 of 6. Once heterogeneous execution is supported, use proportion/device-capacity and measured service rates to propose bounded work shares. Account for transfer cost, device loss and memory limits. Retain the single-device fallback.
+'''
+
+# ---- inbox
+
+[[item]]
+id = "chrysopoet/damper/closed-pipe-intermittent"
+horizon = "inbox"
+title = "Explain an intermittent success writing a closed pipe"
+evidence = "On macOS check --fix --allow-dirty ran the workspace tests and closed_output_exits_141 received 0 instead of 141. The isolated test and two subsequent full checks passed."
+acceptance = "The closed pipe reports exit 141 under concurrent load and a connected reader gets the complete schema."
+occurrences = 1
+observed = 2026-12-27
+design = '''
+Reproduce the schema command with a dropped reader during concurrent tests and inspect which process still holds a reader.
 '''

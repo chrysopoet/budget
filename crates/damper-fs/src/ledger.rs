@@ -161,6 +161,7 @@ impl FileSession {
     fn make(&self, permit: NewPermit, id: PermitId) -> Result<Record, Error> {
         Ok(Record {
             id,
+            volume: permit.volume,
             consumer: permit.consumer,
             class: permit.class,
             cost: permit.cost,
@@ -395,6 +396,7 @@ fn to_json(record: &Record) -> Json {
         "class": record.class.as_str(),
         "memory": record.cost.memory,
         "disk": record.cost.disk,
+        "volume": record.volume,
         "holder": holder,
         "seq": record.seq,
     })
@@ -424,6 +426,10 @@ fn from_json(text: &str, stem: &str) -> Result<Record, String> {
         other => return Err(format!("'{other}' is not a kind of holder")),
     };
     Ok(Record {
+        volume: match value.get("volume") {
+            None | Some(Json::Null) => None,
+            Some(_) => Some(number_of(&value, "volume")?),
+        },
         id: PermitId::parse(&id).map_err(|e| e.to_string())?,
         consumer: Consumer::parse(&text_of(&value, "consumer")?).map_err(|e| e.to_string())?,
         class: Class::parse(&text_of(&value, "class")?).map_err(|e| e.to_string())?,
@@ -447,6 +453,7 @@ mod tests {
             },
         ] {
             let record = Record {
+                volume: Some(19),
                 id: PermitId::parse("abc123").unwrap(),
                 consumer: Consumer::parse("indexer").unwrap(),
                 class: Class::Speculative,
@@ -455,6 +462,13 @@ mod tests {
                 seq: 12,
             };
             let text = to_json(&record).to_string();
+            let mut legacy = to_json(&record);
+            legacy.as_object_mut().unwrap().remove("volume");
+            let old = from_json(&legacy.to_string(), "abc123").unwrap();
+            assert_eq!(old.volume, None);
+            assert_eq!(old.cost, record.cost);
+            legacy["volume"] = json!("broken");
+            assert!(from_json(&legacy.to_string(), "abc123").is_err());
             assert_eq!(from_json(&text, "abc123"), Ok(record));
             assert!(
                 from_json(&text, "other").is_err(),

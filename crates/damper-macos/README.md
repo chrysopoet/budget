@@ -17,7 +17,7 @@ On any other system, `MacSystem::new` is `Error::UnsupportedSystem`, so a caller
 |---|---|
 | Physical memory | `sysctlbyname("hw.memsize")` |
 | Memory pressure | `sysctlbyname("kern.memorystatus_vm_pressure_level")`: 1 normal, 2 warn, 4 critical; another value is `SystemUnreadable` |
-| Free disk | `statfs` on the volume: `f_bavail × f_bsize`, the space free now for an unprivileged writer. Space the system could purge later is not counted |
+| Free disk | `fstatfs` reads `f_bavail × f_bsize` on the descriptor used to identify the device. Only space currently free for an unprivileged writer counts. |
 | Whether a process runs, and since when | `proc_pidinfo(PROC_PIDTBSDINFO)`: a process that is gone or a zombie is not running; its start time tells a reused pid apart |
 | A process's footprint | `proc_pid_rusage(RUSAGE_INFO_V2)`: `ri_phys_footprint`, the memory the system charges the process |
 

@@ -7,7 +7,79 @@ use damper::{
 };
 use damper_testkit::{FakeSystem, MemoryHold, MemoryLedger};
 
+use std::time::{Duration, Instant};
+
 const GIB: u64 = 1 << 30;
+
+struct Clock<F> {
+    now: Instant,
+    wakes: u32,
+    change: F,
+}
+
+impl<F: FnMut(u32)> damper::Wait for Clock<F> {
+    fn now(&self) -> Instant {
+        self.now
+    }
+
+    fn wait_until(&mut self, deadline: Instant) {
+        self.now = deadline.min(self.now + Duration::from_secs(1));
+        self.wakes += 1;
+        (self.change)(self.wakes);
+    }
+}
+
+#[test]
+fn waiting_rechecks_pressure_and_released_permits_outside_the_transaction() {
+    let m = machine();
+    let mut held = Some(admitted(
+        m.damper.admit(&request("a", Class::Real, 8)).unwrap(),
+    ));
+    m.system.set_pressure(Pressure::Critical);
+    let mut clock = Clock {
+        now: Instant::now(),
+        wakes: 0,
+        change: |wake| match wake {
+            1 => m.system.set_pressure(Pressure::Normal),
+            2 => held.take().unwrap().release().unwrap(),
+            _ => panic!("unexpected wait"),
+        },
+    };
+    let deadline = clock.now + Duration::from_secs(3);
+    let work = request("b", Class::Real, 1);
+    let permit = admitted(m.damper.admit_until(&work, deadline, &mut clock).unwrap());
+    assert_eq!(clock.wakes, 2);
+    assert_eq!(live(&m), vec![permit.id().clone()]);
+}
+
+#[test]
+fn expiry_returns_the_last_refusal_and_never_reserves_after_the_deadline() {
+    let m = machine();
+    let mut held = Some(admitted(
+        m.damper.admit(&request("a", Class::Real, 8)).unwrap(),
+    ));
+    m.system.set_pressure(Pressure::Critical);
+    let mut clock = Clock {
+        now: Instant::now(),
+        wakes: 0,
+        change: |wake| match wake {
+            1 => m.system.set_pressure(Pressure::Normal),
+            2 => drop(held.take()),
+            _ => panic!("unexpected wait"),
+        },
+    };
+    let deadline = clock.now + Duration::from_millis(1500);
+    let work = request("b", Class::Real, 1);
+    let last = refused(m.damper.admit_until(&work, deadline, &mut clock).unwrap());
+    assert_eq!(last.reason, Reason::MemoryBudget);
+    assert_eq!(clock.now, deadline);
+    assert!(live(&m).is_empty());
+    let large = request("big", Class::Real, 9);
+    let later = deadline + Duration::from_secs(1);
+    let permanent = refused(m.damper.admit_until(&large, later, &mut clock).unwrap());
+    assert_eq!(permanent.reason, Reason::TooLarge);
+    assert_eq!(clock.wakes, 2);
+}
 
 /// 8 GiB of memory with 2 GiB reserved, and 10 GiB of disk with 2 GiB reserved, on the fake
 /// machine's 16 GiB and 100 GiB free.
@@ -160,6 +232,97 @@ fn the_fewest_lower_class_permits_are_named_newest_first() {
     assert_eq!(blocked.reason, Reason::MemoryBudget);
     assert!(blocked.to_drop.is_empty());
     drop((held, real));
+}
+
+#[test]
+fn disk_follows_the_device_while_memory_remains_machine_wide() {
+    let m = machine();
+    m.system.set_volume("home", 1, 100 * GIB);
+    m.system.set_volume("build", 2, 100 * GIB);
+    m.system.set_volume("alias", 2, 100 * GIB);
+    m.system.set_volume("full", 3, 2 * GIB);
+    let work = |path: &str, disk| {
+        Request::new(
+            Consumer::parse("a").unwrap(),
+            Class::Real,
+            Cost::new(GIB, disk),
+        )
+        .writing_under(path)
+    };
+    let held = admitted(m.damper.admit(&work("build", 9 * GIB)).unwrap());
+    assert_eq!(held.record().volume, Some(2));
+    let next = work("alias", 2 * GIB);
+    assert_eq!(m.damper.preview(&next).unwrap().shortfall.disk, GIB);
+    assert_eq!(
+        refused(m.damper.admit(&next).unwrap()).reason,
+        Reason::DiskBudget
+    );
+    let other = admitted(m.damper.admit(&work("home", 4 * GIB)).unwrap());
+    assert_eq!(m.damper.list().unwrap().used, Cost::new(2 * GIB, 4 * GIB));
+    let status = m.damper.list_at(Some("alias".as_ref())).unwrap();
+    assert_eq!(status.used, Cost::new(2 * GIB, 9 * GIB));
+    let full = work("full", 1);
+    assert_eq!(
+        refused(m.damper.admit(&full).unwrap()).reason,
+        Reason::DiskSpace
+    );
+    let big = request("b", Class::Real, 7).writing_under("home");
+    assert_eq!(
+        refused(m.damper.admit(&big).unwrap()).reason,
+        Reason::MemoryBudget
+    );
+    assert!(m.damper.admit(&work("missing", 1)).is_err());
+    drop((held, other));
+}
+
+#[test]
+fn each_live_holder_costs_at_least_its_permits_and_at_least_its_footprint() {
+    let m = machine();
+    let pid = std::process::id();
+    let first = admitted(m.damper.admit(&request("a", Class::Real, 1)).unwrap());
+    let second = admitted(
+        m.damper
+            .admit(&request("b", Class::Speculative, 2))
+            .unwrap(),
+    );
+    m.system.set_footprint(pid, Some(5 * GIB));
+    let exact = request("a", Class::Real, 3).now(Cost::new(3 * GIB, 0));
+    assert_eq!(m.damper.preview(&exact).unwrap().committed.memory, 5 * GIB);
+    drop(admitted(m.damper.admit(&exact).unwrap()));
+    let over = request("other", Class::Real, 4);
+    let preview = m.damper.preview(&over).unwrap();
+    assert_eq!(preview.shortfall.memory, GIB);
+    let refusal = refused(m.damper.admit(&over).unwrap());
+    assert_eq!(refusal.reason, Reason::MemoryBudget);
+    assert!(refusal.to_drop.is_empty(), "the same holder would remain");
+    m.system.set_footprint(pid, Some(GIB));
+    let large = request("other", Class::Real, 6);
+    assert_eq!(m.damper.preview(&large).unwrap().committed.memory, 3 * GIB);
+    assert_eq!(refused(m.damper.admit(&large).unwrap()).to_drop.len(), 1);
+    drop((first, second));
+}
+
+#[test]
+fn an_unrelated_process_adds_its_own_excess_until_its_identity_changes() {
+    let m = machine();
+    m.system.start_process(4242, 10);
+    let job = request("job", Class::Real, 1);
+    assert!(matches!(
+        m.damper.admit_for(&job, 4242).unwrap(),
+        Admission::Admitted(_)
+    ));
+    m.system.set_footprint(4242, Some(4 * GIB));
+    let own = admitted(m.damper.admit(&request("a", Class::Real, 1)).unwrap());
+    let next = request("a", Class::Real, 2).now(Cost::new(3 * GIB, 0));
+    assert_eq!(m.damper.preview(&next).unwrap().committed.memory, 7 * GIB);
+    assert_eq!(
+        refused(m.damper.admit(&next).unwrap()).reason,
+        Reason::MemoryBudget
+    );
+    m.system.start_process(4242, 11);
+    m.system.set_footprint(4242, Some(8 * GIB));
+    drop(admitted(m.damper.admit(&next).unwrap()));
+    drop(own);
 }
 
 #[test]

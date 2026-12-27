@@ -66,6 +66,7 @@ impl MemorySession<'_> {
         state.next += 1;
         let seq = state.next;
         let record = Record {
+            volume: permit.volume,
             id: PermitId::parse(&format!("m{seq}")).expect("a valid id"),
             consumer: permit.consumer,
             class: permit.class,
@@ -150,6 +151,7 @@ impl Hold for MemoryHold {
 }
 
 struct SystemState {
+    volumes: HashMap<std::path::PathBuf, (u64, u64)>,
     reading: Reading,
     processes: HashMap<u32, ProcessInfo>,
     fail: Option<Error>,
@@ -182,14 +184,23 @@ impl FakeSystem {
         FakeSystem {
             state: Arc::new(Mutex::new(SystemState {
                 reading: Reading {
+                    volume: Some(1),
                     memory_total: 16 << 30,
                     pressure: Pressure::Normal,
                     disk_available: 100 << 30,
                 },
                 processes,
+                volumes: HashMap::new(),
                 fail: None,
             })),
         }
+    }
+
+    /// Set which device and available bytes an existing path resolves to.
+    pub fn set_volume(&self, path: &str, device: u64, available: u64) {
+        lock(&self.state)
+            .volumes
+            .insert(path.into(), (device, available));
     }
 
     /// Sets what the next readings find.
@@ -213,6 +224,15 @@ impl FakeSystem {
         );
     }
 
+    /// Change the memory reading without changing the identity of a running process.
+    pub fn set_footprint(&self, pid: u32, bytes: Option<u64>) {
+        lock(&self.state)
+            .processes
+            .get_mut(&pid)
+            .expect("start the process before setting its footprint")
+            .footprint = bytes;
+    }
+
     /// Ends the process with this id.
     pub fn end_process(&self, pid: u32) {
         lock(&self.state).processes.remove(&pid);
@@ -225,6 +245,20 @@ impl FakeSystem {
 }
 
 impl System for FakeSystem {
+    fn measure_at(&self, path: Option<&std::path::Path>) -> Result<Reading, Error> {
+        let mut reading = self.measure()?;
+        if let Some(path) = path {
+            let state = lock(&self.state);
+            let &(device, bytes) = state
+                .volumes
+                .get(path)
+                .ok_or_else(|| Error::InvalidRequest("unknown volume".into()))?;
+            reading.volume = Some(device);
+            reading.disk_available = bytes;
+        }
+        Ok(reading)
+    }
+
     fn measure(&self) -> Result<Reading, Error> {
         let state = lock(&self.state);
         match &state.fail {
@@ -244,6 +278,7 @@ impl System for FakeSystem {
 
 fn new_permit(name: &str, class: Class, memory: u64, holder: Holder) -> NewPermit {
     NewPermit {
+        volume: None,
         consumer: Consumer::parse(name).expect("a valid name"),
         class,
         cost: Cost::new(memory, memory / 2),

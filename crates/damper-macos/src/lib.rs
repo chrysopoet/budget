@@ -4,7 +4,7 @@
 //! |---|---|
 //! | Physical memory | the `hw.memsize` sysctl |
 //! | Memory pressure | the `kern.memorystatus_vm_pressure_level` sysctl: 1 normal, 2 warn, 4 critical |
-//! | Free disk | `statfs` of the volume: the blocks free for an ordinary program, which leaves out the space APFS could purge |
+//! | Free disk | `fstatfs` on the same descriptor as the device ID, excluding space APFS could purge |
 //! | A process and its start time | `proc_pidinfo` with `PROC_PIDTBSDINFO`; a zombie counts as ended |
 //! | A process's memory | `phys_footprint` from `proc_pid_rusage`, when the system lets it be read |
 //!
@@ -15,6 +15,11 @@
 use std::path::PathBuf;
 
 use damper::{Error, ProcessInfo, Reading, System};
+
+#[cfg(target_os = "macos")]
+mod wait;
+#[cfg(target_os = "macos")]
+pub use wait::MacWait;
 
 /// The machine, read from the macOS kernel. Free disk is read on the volume of one path.
 #[derive(Debug, Clone)]
@@ -39,10 +44,16 @@ impl MacSystem {
 #[cfg(target_os = "macos")]
 impl System for MacSystem {
     fn measure(&self) -> Result<Reading, Error> {
+        self.measure_at(None)
+    }
+
+    fn measure_at(&self, path: Option<&std::path::Path>) -> Result<Reading, Error> {
+        let (device, disk_available) = mac::disk(path.unwrap_or(&self.volume))?;
         Ok(Reading {
+            volume: Some(device),
             memory_total: mac::memory_total()?,
             pressure: mac::pressure()?,
-            disk_available: mac::disk_available(&self.volume)?,
+            disk_available,
         })
     }
 
@@ -68,7 +79,8 @@ mod mac {
     use std::ffi::CString;
     use std::io;
     use std::mem::{size_of, MaybeUninit};
-    use std::os::unix::ffi::OsStrExt;
+    use std::os::fd::AsRawFd;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     use std::path::Path;
 
     use damper::{Error, Pressure, ProcessInfo};
@@ -119,19 +131,29 @@ mod mac {
         }
     }
 
-    pub fn disk_available(volume: &Path) -> Result<u64, Error> {
+    pub fn disk(volume: &Path) -> Result<(u64, u64), Error> {
         let what = format!("the free disk of {}", volume.display());
-        let c_path =
-            CString::new(volume.as_os_str().as_bytes()).map_err(|e| Error::unreadable(&what, e))?;
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_EVTONLY)
+            .open(volume)
+            .map_err(|e| Error::unreadable(&what, e))?;
+        let device = file
+            .metadata()
+            .map_err(|e| Error::unreadable(&what, e))?
+            .dev();
         let mut stats = MaybeUninit::<libc::statfs>::zeroed();
-        // SAFETY: `c_path` is a NUL-terminated path and `stats` is writable `statfs` storage.
-        let status = unsafe { libc::statfs(c_path.as_ptr(), stats.as_mut_ptr()) };
+        // SAFETY: the file stays open and stats has space for the result.
+        let status = unsafe { libc::fstatfs(file.as_raw_fd(), stats.as_mut_ptr()) };
         if status != 0 {
             return Err(Error::unreadable(what, io::Error::last_os_error()));
         }
-        // SAFETY: `statfs` returned 0, so it filled `stats`.
+        // SAFETY: fstatfs succeeded and initialized stats.
         let stats = unsafe { stats.assume_init() };
-        Ok(stats.f_bavail.saturating_mul(u64::from(stats.f_bsize)))
+        Ok((
+            device,
+            stats.f_bavail.saturating_mul(u64::from(stats.f_bsize)),
+        ))
     }
 
     pub fn find_process(pid: u32) -> Result<Option<ProcessInfo>, Error> {
