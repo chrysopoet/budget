@@ -14,6 +14,63 @@ use damper_testkit::FakeSystem;
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
 
+#[test]
+fn compounder_can_dispatch_only_while_holding_a_live_permit() {
+    use damper::Dispatch;
+
+    let home = Home::new("dispatch");
+    let mut budget = BudgetSpec::default();
+    budget.set(Field::Memory, Amount::Bytes(4 * GIB));
+    budget.set(Field::Disk, Amount::Bytes(4 * GIB));
+    let host = Damper::new(Place::for_home(&home.0).ledger(), FakeSystem::new(), budget);
+    let job = |memory, disk| {
+        Request::new(
+            Consumer::parse("index").unwrap(),
+            Class::Real,
+            Cost::new(memory, disk),
+        )
+    };
+    let queued = job(2 * GIB, MIB);
+    let Dispatch::Ready(active) = host.dispatch(&job(3 * GIB, 3 * GIB), || false).unwrap() else {
+        panic!("initial operation should fit");
+    };
+    for (request, reason) in [
+        (&queued, Reason::MemoryBudget),
+        (&job(MIB, 2 * GIB), Reason::DiskBudget),
+    ] {
+        let Dispatch::Wait(wait) = host.dispatch(request, || false).unwrap() else {
+            panic!("contention must defer the operation");
+        };
+        assert_eq!(wait.reason, reason);
+        assert_eq!(host.list().unwrap().permits.len(), 1);
+    }
+    assert!(matches!(
+        host.dispatch(&queued, || true).unwrap(),
+        Dispatch::Cancelled
+    ));
+    active.release().unwrap();
+    let mut checks = 0;
+    let withdrawn = host
+        .dispatch(&queued, || {
+            checks += 1;
+            checks == 2
+        })
+        .unwrap();
+    assert!(matches!(withdrawn, Dispatch::Cancelled));
+    assert!(host.list().unwrap().permits.is_empty());
+    for _ in 0..2 {
+        assert!(matches!(
+            host.dispatch(&job(5 * GIB, 0), || false).unwrap(),
+            Dispatch::Refused(_)
+        ));
+    }
+    let Dispatch::Ready(permit) = host.dispatch(&queued, || false).unwrap() else {
+        panic!("retry after release should fit");
+    };
+    permit.release().unwrap();
+    assert!(host.list().unwrap().permits.is_empty());
+}
+
 /// A home of this test, removed when dropped.
 struct Home(PathBuf);
 

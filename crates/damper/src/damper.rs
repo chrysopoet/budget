@@ -27,6 +27,18 @@ pub enum Admission<P> {
     Refused(Refusal),
 }
 
+/// One host dispatch decision. Only the ready case owns a permit.
+pub enum Dispatch<P> {
+    /// Keep the permit for the operation's entire lifetime.
+    Ready(P),
+    /// A later attempt may fit. Nothing is reserved or queued here.
+    Wait(Refusal),
+    /// The request alone exceeds the budget.
+    Refused(Refusal),
+    /// The host withdrew the operation.
+    Cancelled,
+}
+
 /// A permit held by this process. It stays in the ledger until it is released, dropped, or the
 /// process ends.
 pub struct Permit<H: Hold> {
@@ -127,6 +139,31 @@ impl<L: Ledger, S: System> Damper<L, S> {
                     hold: Some(hold),
                 })
             }
+        })
+    }
+
+    /// Try the host-approved footprint once, regardless of earlier forecasts.
+    /// Check cancellation before and after the ledger operation. The host owns
+    /// later cancellation, bounded retries, and validation of the proposed cost.
+    pub fn dispatch(
+        &self,
+        request: &Request,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> Result<Dispatch<Permit<L::Hold>>, Error> {
+        if cancelled() {
+            return Ok(Dispatch::Cancelled);
+        }
+        let answer = self.admit(request)?;
+        if cancelled() {
+            if let Admission::Admitted(permit) = answer {
+                permit.release()?;
+            }
+            return Ok(Dispatch::Cancelled);
+        }
+        Ok(match answer {
+            Admission::Admitted(permit) => Dispatch::Ready(permit),
+            Admission::Refused(r) if r.reason == crate::Reason::TooLarge => Dispatch::Refused(r),
+            Admission::Refused(r) => Dispatch::Wait(r),
         })
     }
 

@@ -6,6 +6,11 @@ Part of the [chrysopoet](https://github.com/chrysopoet) family. The library and 
 
 ## Why damper
 
+For planned work, validate the footprint in the host and call `Damper::dispatch`
+at execution time. Only `Dispatch::Ready` permits work. Hold its permit through
+completion, including any cancellation cleanup. A wait reserves nothing. The
+host sets a deadline and retries after a change. A refusal requires replanning.
+
 - **One budget for the whole machine.** Every program that asks shares one budget of memory and disk, kept in a ledger file: no daemon to run.
 - **Freed when the holder dies.** A permit is held by an open lock that the system releases, or by a process and its start time, so a crash never leaks budget.
 - **A refusal says what to drop.** It carries a constant reason, and the newest lower-class permits whose release would make room.
