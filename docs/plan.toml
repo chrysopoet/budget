@@ -39,6 +39,7 @@ Replay plugged-in, constrained and missing telemetry traces. Compare elapsed tim
 id = "chrysopoet/damper/device-scheduling"
 horizon = "later"
 title = "Compare weighted device scheduling with equal splits"
+adr = ["chrysopoet/damper/xnuu"]
 acceptance = "Synthetic cases cover unequal speeds, missing calibration, insufficient capacity and loss of a device. No device exceeds its budget and no work is duplicated or lost."
 design = '''
 Helios priority 6 of 6. Once heterogeneous execution is supported, use proportion/device-capacity and measured service rates to propose bounded work shares. Account for transfer cost, device loss and memory limits. Retain the single-device fallback.
