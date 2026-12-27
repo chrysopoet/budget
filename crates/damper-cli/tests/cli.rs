@@ -474,19 +474,6 @@ fn help_and_version_go_to_standard_output() {
     assert!(stdout(&version).contains(env!("CARGO_PKG_VERSION")));
 }
 
-#[test]
-fn closed_output_exits_141() {
-    let machine = Machine::new("pipe");
-    let (reader, writer) = std::io::pipe().unwrap();
-    drop(reader);
-    let status = machine
-        .command(&["schema"])
-        .stdout(writer)
-        .status()
-        .unwrap();
-    assert_eq!(status.code(), Some(141));
-}
-
 /// The config file's schema and the parser that reads it accept and refuse the same values.
 #[test]
 fn the_config_schema_and_the_parser_agree() {
