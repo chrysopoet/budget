@@ -46,15 +46,6 @@ Replay plugged-in, constrained and missing telemetry traces. Compare elapsed tim
 '''
 
 [[item]]
-id = "chrysopoet/damper/admission-units"
-horizon = "later"
-title = "Use explicit memory and time units in admission decisions"
-acceptance = "Test one byte below, at and above the limit, equivalent time units, overflow and missing residency. Reject ambiguous units and preserve existing valid decisions."
-design = '''
-Helios priority 3 of 6. Map proportion/memory-quantities to distinct capacity, reservation and observed residency values. Document how they combine without double counting. Keep deadlines in one duration type.
-'''
-
-[[item]]
 id = "chrysopoet/damper/device-scheduling"
 horizon = "later"
 title = "Compare weighted device scheduling with equal splits"
