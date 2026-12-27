@@ -4,6 +4,22 @@ The core of damper: requests, the budget, the rule that admits or refuses, and `
 
 ## Use
 
+For planned work, validate the footprint in the host and call `Damper::dispatch`
+at execution time. Only `Dispatch::Ready` permits work. Hold its permit through
+completion, including any cancellation cleanup. A wait reserves nothing. The
+host sets a deadline and retries after a change. A refusal requires replanning.
+
+Use `replay::schedule` for offline FIFO comparisons. Each operation holds its
+peak for its full duration, including idle time. Count a set of shared pages once
+only when its identity and size are established. Include uncertain pages in each
+operation's private cost. Replay never grants a permit.
+
+`replay::Cycle` compares unloading, a timed warm reserve and full retention.
+In the synthetic consumer test, unloading meets the deadline when the compiler
+cannot fit beside the model. Keeping it warm avoids a reload when both fit.
+These cases assume instantaneous releases and supplied headroom at transitions.
+Check actual releases and ask for admission again before starting work.
+
 The crate documentation's Quick start, which is the main README's, runs as a doc test. In short:
 
 ```rust

@@ -6,15 +6,7 @@ Part of the [chrysopoet](https://github.com/chrysopoet) family. The library and 
 
 ## Why damper
 
-For planned work, validate the footprint in the host and call `Damper::dispatch`
-at execution time. Only `Dispatch::Ready` permits work. Hold its permit through
-completion, including any cancellation cleanup. A wait reserves nothing. The
-host sets a deadline and retries after a change. A refusal requires replanning.
-
-Use `replay::schedule` for offline FIFO comparisons. Each operation holds its
-peak for its full duration, including idle time. Count a set of shared pages once
-only when its identity and size are established. Include uncertain pages in each
-operation's private cost. Replay never grants a permit.
+The [library guide](crates/damper/README.md) covers dispatch and offline replay.
 
 - **One budget for the whole machine.** Every program that asks shares one budget of memory and disk, kept in a ledger file: no daemon to run.
 - **Freed when the holder dies.** A permit is held by an open lock that the system releases, or by a process and its start time, so a crash never leaks budget.

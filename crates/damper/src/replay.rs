@@ -5,6 +5,97 @@ use std::time::Duration;
 
 use crate::Cost;
 
+/// One synthetic generate, idle, compile and repair cycle. All times are
+/// durations from the preceding phase, except the deadline from cycle start.
+pub struct Cycle {
+    /// Common memory budget in bytes.
+    pub capacity: u64,
+    /// Whole model in bytes, held from generation through the warm reserve.
+    pub model: u64,
+    /// Compiler peak in bytes.
+    pub compiler: u64,
+    /// Observed additional bytes available before compilation and repair,
+    /// respectively, after any planned releases.
+    pub headroom: [Option<u64>; 2],
+    /// Initial generation time, starting with the model already loaded.
+    pub generation: Duration,
+    /// Delay before the compiler request.
+    pub idle: Duration,
+    /// Compiler running time.
+    pub build: Duration,
+    /// Cost of restoring a released model.
+    pub reload: Duration,
+    /// Final repair time.
+    pub repair: Duration,
+    /// End-to-end deadline.
+    pub deadline: Duration,
+}
+
+/// Offline forecast only. Timings assume instantaneous release.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Forecast {
+    /// The compiler can never start while the model stays resident.
+    Starved,
+    /// Insufficient capacity, missing headroom or arithmetic overflow.
+    Refused,
+    /// Simulated completion, including late work.
+    Complete {
+        /// Compiler wait after the idle phase.
+        wait: Duration,
+        /// Time spent reloading.
+        reload: Duration,
+        /// End of repair since cycle start.
+        elapsed: Duration,
+        /// Whether repair finished after the deadline.
+        late: bool,
+    },
+}
+
+impl Cycle {
+    /// None retains indefinitely. Zero unloads immediately after generation.
+    /// A finite reserve expires even during a build. No live permit is issued.
+    pub fn forecast(&self, reserve: Option<Duration>) -> Forecast {
+        self.simulate(reserve).unwrap_or(Forecast::Refused)
+    }
+
+    fn simulate(&self, reserve: Option<Duration>) -> Option<Forecast> {
+        if self.model > self.capacity || self.compiler > self.capacity {
+            return None;
+        }
+        let start = if self.compiler > self.capacity - self.model {
+            let Some(expiry) = reserve else {
+                return Some(Forecast::Starved);
+            };
+            expiry.max(self.idle)
+        } else {
+            self.idle
+        };
+        if self.headroom[0]? < self.compiler {
+            return None;
+        }
+        let end = start.checked_add(self.build)?;
+        let reload = if reserve.is_some_and(|expiry| expiry <= end) {
+            if self.headroom[1]? < self.model {
+                return None;
+            }
+            self.reload
+        } else {
+            Duration::ZERO
+        };
+        let elapsed = self
+            .generation
+            .checked_add(end)?
+            .checked_add(reload)?
+            .checked_add(self.repair)?;
+        Some(Forecast::Complete {
+            wait: start - self.idle,
+            reload,
+            elapsed,
+            late: elapsed > self.deadline,
+        })
+    }
+}
+
 /// Host observations relative to the same origin as the forecast.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
