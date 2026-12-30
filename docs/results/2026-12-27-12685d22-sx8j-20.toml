@@ -1,0 +1,5 @@
+date = "2026-12-27"
+rev = "12685d22707fb20a251d98ea0a793cf1556854ee"
+claim = "chrysopoet/damper/xnuu/c20"
+check = "test crates/damper/tests/rules.rs::waiting_rechecks_pressure_and_released_permits_outside_the_transaction"
+status = "pass"

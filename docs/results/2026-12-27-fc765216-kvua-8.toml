@@ -1,0 +1,5 @@
+date = "2026-12-27"
+rev = "fc765216cbfc60a8bf86a0d84988b3a33e85bc6e"
+claim = "chrysopoet/damper/xnuu/c8"
+check = "test crates/damper-fs/tests/fs.rs::the_file_ledger_passes_the_ledger_contract"
+status = "pass"

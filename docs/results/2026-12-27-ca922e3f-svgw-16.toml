@@ -1,0 +1,5 @@
+date = "2026-12-27"
+rev = "ca922e3fa55708e909201e989e3b85d7ff916c2c"
+claim = "chrysopoet/damper/xnuu/c16"
+check = "test crates/damper-consumer/tests/consumer.rs::two_products_share_one_budget_and_speculation_gives_way"
+status = "pass"
