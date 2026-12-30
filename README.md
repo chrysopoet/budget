@@ -2,7 +2,9 @@
 
 Resource budget. Decides whether the next piece of work may start on this machine, within one budget of memory and disk shared by every program that asks, and says what to drop first.
 
-Part of the [chrysopoet](https://github.com/chrysopoet) family. The library and CLI are implemented. No release stage has been assigned.
+Part of the [chrysopoet](https://github.com/chrysopoet) family. See runnable recipes in [chrysopoet/examples](https://github.com/chrysopoet/examples).
+
+Stage: public.
 
 ## Why damper
 
@@ -27,7 +29,7 @@ You need Rust 1.89 or newer with `cargo`. Admission works on macOS and Linux wit
 ```sh
 git clone https://github.com/chrysopoet/damper
 cd damper
-cargo install --path crates/damper-cli    # puts `damper` on your PATH
+cargo install --locked --path crates/damper-cli    # puts `damper` on your PATH
 ```
 
 ### Use
@@ -88,3 +90,5 @@ Restore unreadable records from backup or review **every** permit with `damper c
 - Read the [core](crates/damper/README.md), [file ledger and settings](crates/damper-fs/README.md), [macOS machine](crates/damper-macos/README.md), [Linux machine](crates/damper-linux/README.md), [command](crates/damper-cli/README.md), [test kit](crates/damper-testkit/README.md) and [consumer test](crates/damper-consumer/README.md) guides.
 
 ## License
+
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
