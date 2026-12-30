@@ -1,0 +1,5 @@
+date = "2026-12-27"
+rev = "fc765216cbfc60a8bf86a0d84988b3a33e85bc6e"
+claim = "chrysopoet/damper/xnuu/c12"
+check = "test crates/damper-macos/src/lib.rs::the_mac_system_passes_the_system_contract"
+status = "pass"

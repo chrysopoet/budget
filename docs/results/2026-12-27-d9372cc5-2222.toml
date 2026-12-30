@@ -1,6 +1,5 @@
-commit = "d9372cc5561a365e008084aa490cf64233361f25"
-date = 2026-12-27
-
-[[result]]
+date = "2026-12-27"
+rev = "d9372cc5561a365e008084aa490cf64233361f25"
+claim = "chrysopoet/damper/zpmg/c1"
 check = "test crates/damper/tests/rules.rs::each_live_holder_costs_at_least_its_permits_and_at_least_its_footprint"
-verdict = "pass"
+status = "pass"

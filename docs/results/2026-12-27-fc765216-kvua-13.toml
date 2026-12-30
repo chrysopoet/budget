@@ -1,0 +1,5 @@
+date = "2026-12-27"
+rev = "fc765216cbfc60a8bf86a0d84988b3a33e85bc6e"
+claim = "chrysopoet/damper/xnuu/c13"
+check = "test crates/damper-cli/tests/cli.rs::a_permit_bound_to_a_process_is_freed_when_the_process_is_killed"
+status = "pass"

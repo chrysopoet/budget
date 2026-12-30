@@ -1,0 +1,5 @@
+date = "2026-12-27"
+rev = "ca922e3fa55708e909201e989e3b85d7ff916c2c"
+claim = "chrysopoet/damper/xnuu/c23"
+check = "test crates/damper-fs/src/ledger.rs::a_record_reads_back_as_it_was_written"
+status = "pass"
