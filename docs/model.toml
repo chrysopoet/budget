@@ -2,10 +2,3 @@ version = 1
 project = "damper"
 product_type = "workspace"
 github = "chrysopoet/damper"
-managed_pages = true
-
-[types]
-
-[records]
-
-[outbox]
