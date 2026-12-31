@@ -1,6 +1,6 @@
-# Chrysopoet Budget (`poet-budget`)
+![budget — Leave room for the next task.](docs/banner.png)
 
-![Chrysopoet Budget emblem](docs/emblem.svg)
+# Chrysopoet Budget (`poet-budget`)
 
 Machine-wide resource budget. Decides whether the next piece of work may start within one shared memory and disk budget across independent processes, and says what to drop first.
 
