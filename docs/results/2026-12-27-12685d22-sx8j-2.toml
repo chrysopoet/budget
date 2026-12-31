@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "12685d22707fb20a251d98ea0a793cf1556854ee"
-claim = "chrysopoet/damper/xnuu/c2"
-check = "test crates/damper/tests/rules.rs::memory_pressure_refuses_speculation_under_warn_and_everything_under_critical"
-status = "pass"

@@ -1,5 +1,5 @@
 date = "2026-12-27"
 rev = "b6fe45c3879a73dd444f3236ff3deacf467dcb10"
-claim = "chrysopoet/damper/xnuu/c26"
+claim = "chrysopoet/damper/machine-budget/c26"
 check = "test crates/damper-consumer/tests/devices.rs::weighted_partition_matches_exhaustive_placement"
 status = "pass"

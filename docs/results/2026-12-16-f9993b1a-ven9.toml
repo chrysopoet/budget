@@ -1,5 +1,0 @@
-date = "2026-12-16"
-rev = "f9993b1a98f5c1779d3ba10dd3d72a79f6eb5a4c"
-claim = "chrysopoet/damper/xnuu/c1"
-check = "test crates/damper/tests/rules.rs::real_work_gets_the_reserve_and_speculation_never_does"
-status = "pass"

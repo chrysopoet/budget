@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "12685d22707fb20a251d98ea0a793cf1556854ee"
-claim = "chrysopoet/damper/xnuu/c18"
-check = "command ledgerbook summary --measurement damper-admit --batch last --observation admit_us --require-completed --require-median-at-most admit_us=1000"
-status = "pass"

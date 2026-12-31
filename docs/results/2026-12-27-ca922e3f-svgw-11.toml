@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "ca922e3fa55708e909201e989e3b85d7ff916c2c"
-claim = "chrysopoet/damper/xnuu/c11"
-check = "test crates/damper-fs/tests/fs.rs::a_flag_wins_over_the_environment_which_wins_over_the_config_file_which_wins_over_the_default"
-status = "pass"

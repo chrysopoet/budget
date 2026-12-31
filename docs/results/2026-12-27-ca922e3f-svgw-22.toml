@@ -1,5 +1,5 @@
 date = "2026-12-27"
 rev = "ca922e3fa55708e909201e989e3b85d7ff916c2c"
-claim = "chrysopoet/damper/xnuu/c22"
+claim = "chrysopoet/damper/machine-budget/c22"
 check = "test crates/damper/tests/rules.rs::disk_follows_the_device_while_memory_remains_machine_wide"
 status = "pass"

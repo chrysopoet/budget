@@ -22,7 +22,7 @@ namespace = "chrysopoet/damper"
 id = "chrysopoet/damper/windows-adapter"
 horizon = "later"
 title = "The Windows adapter: memory, the low-memory notification, process start times and free disk"
-adr = ["chrysopoet/damper/xnuu"]
+adr = ["chrysopoet/damper/machine-budget"]
 design = '''
 Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.
 '''
@@ -31,7 +31,7 @@ Needs a real Windows machine, after the macOS work. Passes the system contract. 
 id = "chrysopoet/damper/power-policy"
 horizon = "later"
 title = "Estimate when thermal or battery pressure changes admission"
-adr = ["chrysopoet/damper/xnuu"]
+adr = ["chrysopoet/damper/machine-budget"]
 design = '''
 Replay plugged-in, constrained and missing telemetry traces. Compare elapsed time, verified tasks per unit energy and foreground latency. Use conservative bounds on missing samples and propose a policy only if it improves the measured trade-off.
 

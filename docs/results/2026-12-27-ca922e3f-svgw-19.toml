@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "ca922e3fa55708e909201e989e3b85d7ff916c2c"
-claim = "chrysopoet/damper/xnuu/c19"
-check = "test crates/damper/tests/rules.rs::an_unrelated_process_adds_its_own_excess_until_its_identity_changes"
-status = "pass"

@@ -1,5 +1,0 @@
-date = "2026-12-16"
-rev = "f9993b1a98f5c1779d3ba10dd3d72a79f6eb5a4c"
-claim = "chrysopoet/damper/xnuu/c6"
-check = "test crates/damper/tests/rules.rs::a_permit_is_freed_by_release_by_drop_by_its_holder_ending_and_by_clear"
-status = "pass"
