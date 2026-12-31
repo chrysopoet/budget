@@ -63,6 +63,21 @@ The wrapper, run order and machine state were not varied independently.
 These within-batch tests do not establish an efficiency gain across
 batches. Keep the admission rule unchanged.
 
+## AC follow-up and whole-package replay (2026-12-31)
+
+A paired live AC run at invariant Fair thermal state (`thermal_state = 1`,
+`budget-power-policy-v1`, batch `20261231T212011-586d`, 7 interleaved runs
+per lane in the workspace root) confirmed the same pattern: two lanes
+halved foreground latency (`161.784 -> 80.911 ms`, `p = 5.8e-4`) while one
+lane retained a 1.4% process-energy edge (`11.245` vs. `11.087 tasks/J`,
+`p = 0.017`). Replaying archived Battery runs and Apple M5 Pro whole-package
+`powermetrics` traces (`67_000 mW` burst ceiling) through
+`poet_budget::power::compare` showed that CPU-lane battery/AC changes do not
+survive conservative gap bounds, whereas only Heavy thermal whole-package
+saturation justifies pacing or shifting eligible work to ANE. `Damper`'s
+default memory/disk admission rule therefore remains unchanged; callers
+needing paced background swarms can use `poet_budget::wave`.
+
 ## Limits
 
 The counter covers the process. It leaves out other processes and
