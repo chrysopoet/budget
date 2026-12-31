@@ -10,4 +10,12 @@ horizon = "later"
 title = "The Windows adapter: memory, the low-memory notification, process start times and free disk"
 design = "Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.\n"
 
+[[item]]
+id = "chrysopoet/budget/thermal-saturation-guard"
+horizon = "later"
+title = "Evaluate opt-in concurrency throttling restricted to Serious/Critical thermal saturation"
+category = "experiment"
+design = "From chrysopoet/budget/power-policy (batch 20261231T212011-586d, chrysopoet/budget#32 447944f): live AC (Fair state=1) and Battery process-energy efficiency flips sign within +/-3.1% and fails power::compare under a 10% unobserved-power gap at 67 W; only replaying materith/whole-package-power-thermal Heavy thermal saturation (20261231T201820-5ee5) passed power::compare (29.178 J < 30.000 J). Keep Nominal/Fair defaults unchanged and test whether an opt-in Damper guard triggered strictly on sustained macOS Serious/Critical thermal states reproducibly improves whole-package energy without regressing foreground latency.\n"
+acceptance = "Live sustained Serious/Critical thermal soak traces pass power::compare with conservative unobserved-power bounds and zero regressions under Nominal/Fair states before proposing any opt-in policy."
+
 # ---- inbox
