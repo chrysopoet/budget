@@ -1,19 +1,5 @@
 namespace = "chrysopoet/budget"
 
-# What is left to do. Work, not decisions and not current state: the decisions are in docs/adr/,
-# what is built is in the README, and the open decisions are in docs/questions.toml.
-#
-# One [[item]] for each piece of work. An item is removed when its work is done, and version
-# control keeps the history. A tool checks that every name below exists.
-#
-# horizon  "next": the order of work now.  "later": designed, not started.
-# after    ids of items that come first.
-# blocked_by  ids of open questions (docs/questions.toml) that stop the item.
-# adr      ids of the ADRs the item concerns, other than those of the claims it delivers.
-# delivers "<adr id>/<claim id>" of the claims the item gives a check.
-
-# ---- goals
-
 # ---- next
 
 # ---- later
@@ -22,22 +8,6 @@ namespace = "chrysopoet/budget"
 id = "chrysopoet/budget/windows-adapter"
 horizon = "later"
 title = "The Windows adapter: memory, the low-memory notification, process start times and free disk"
-adr = ["chrysopoet/budget/machine-budget"]
-design = '''
-Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.
-'''
-
-[[item]]
-id = "chrysopoet/budget/power-policy"
-horizon = "later"
-title = "Estimate when thermal or battery pressure changes admission"
-adr = ["chrysopoet/budget/machine-budget"]
-design = '''
-Replay plugged-in, constrained and missing telemetry traces. Compare elapsed time, verified tasks per unit energy and foreground latency. Use conservative bounds on missing samples and propose a policy only if it improves the measured trade-off.
-
-Offline power::compare and the synthetic consumer controls now cover constrained, plugged-in and missing readings. No matched machine energy traces were available in the project Ledgerbook store. Collect those paired runs and justify the bound on unobserved power before proposing any policy.
-
-Process energy only. In battery batches 20261227T235457-504c, 20261227T235638-27ee and 20261227T235648-6e42 all 42 runs verified twelve archive jobs. Two worker lanes reduced median foreground latency in each batch. The efficiency comparison reversed across batches. The last two also checked the battery controller because sandboxed supply reporting disagreed with the host. See crates/poet-budget-macos/measurements/power/README.md. External power, thermal pressure and bounded whole-machine energy are still unverified.
-'''
+design = "Needs a real Windows machine, after the macOS work. Passes the system contract. The ledger's lock and atomic rename are checked there too.\n"
 
 # ---- inbox
