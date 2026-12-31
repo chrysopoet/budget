@@ -1,5 +1,5 @@
 date = "2026-12-27"
 rev = "fc765216cbfc60a8bf86a0d84988b3a33e85bc6e"
-claim = "chrysopoet/damper/xnuu/c16"
+claim = "chrysopoet/damper/machine-budget/c16"
 check = "test crates/damper-consumer/tests/consumer.rs::two_products_share_one_budget_and_speculation_gives_way"
 status = "pass"

@@ -86,7 +86,7 @@ Restore unreadable records from backup or review **every** permit with `damper c
 ## Explore further
 
 - **Commands and formats:** `damper --help` lists the commands, and `damper schema` prints the config file's form, every `--json` output and every error code. `cargo doc --open` documents the library.
-- **Decisions:** the design is in [`docs/adr/`](docs/adr/), starting with [ADR xnuu](docs/adr/2026-12-16-002606-xnuu-damper-one-machine-wide-budget-of-memory-and-disk-with-permi.md).
+- **Decisions:** the design is in [`docs/adr/`](docs/adr/), starting with [machine-budget](docs/adr/machine-budget.md).
 - Read the [core](crates/damper/README.md), [file ledger and settings](crates/damper-fs/README.md), [macOS machine](crates/damper-macos/README.md), [Linux machine](crates/damper-linux/README.md), [command](crates/damper-cli/README.md), [test kit](crates/damper-testkit/README.md) and [consumer test](crates/damper-consumer/README.md) guides.
 
 ## License

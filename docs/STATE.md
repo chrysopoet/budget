@@ -3,6 +3,5 @@
 Stage: public.
 
 ## Architecture
-- `chrysopoet/damper/xnuu` [product]: damper: one machine-wide budget of memory and disk, with permits shared across processes — ### What it is
-- `chrysopoet/damper/zpmg` [quality]: Account for actual holder memory in admission decisions — Charge each holder the larger of measured footprint and reserved capacity.
+- `chrysopoet/damper/machine-budget` [product]: Machine-Wide Memory and Disk Admission Budget — `damper` is a library and CLI (`damper list`, `admit`, `release`, `clear`, `schema`) that coordinates a single machine-wide memory and per-volume disk budget across independent ...
 

@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "12685d22707fb20a251d98ea0a793cf1556854ee"
-claim = "chrysopoet/damper/xnuu/c17"
-check = "test crates/damper-cli/tests/architecture.rs::every_damper_crate_depends_only_on_its_allowed_crates"
-status = "pass"

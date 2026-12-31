@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "b6fe45c3879a73dd444f3236ff3deacf467dcb10"
-claim = "chrysopoet/damper/xnuu/c14"
-check = "test crates/damper-cli/tests/cli.rs::a_refusal_prints_its_reason_on_standard_output_and_exits_3"
-status = "pass"

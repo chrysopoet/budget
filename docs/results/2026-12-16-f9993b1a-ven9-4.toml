@@ -1,5 +1,0 @@
-date = "2026-12-16"
-rev = "f9993b1a98f5c1779d3ba10dd3d72a79f6eb5a4c"
-claim = "chrysopoet/damper/xnuu/c4"
-check = "test crates/damper/tests/rules.rs::what_a_consumer_reports_using_replaces_its_permits_when_larger"
-status = "pass"

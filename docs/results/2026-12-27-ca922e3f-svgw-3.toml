@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "ca922e3fa55708e909201e989e3b85d7ff916c2c"
-claim = "chrysopoet/damper/xnuu/c3"
-check = "test crates/damper/tests/rules.rs::the_fewest_lower_class_permits_are_named_newest_first"
-status = "pass"

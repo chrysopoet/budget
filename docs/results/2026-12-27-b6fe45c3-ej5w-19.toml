@@ -1,5 +1,0 @@
-date = "2026-12-27"
-rev = "b6fe45c3879a73dd444f3236ff3deacf467dcb10"
-claim = "chrysopoet/damper/xnuu/c16"
-check = "test crates/damper-consumer/tests/consumer.rs::two_products_share_one_budget_and_speculation_gives_way"
-status = "pass"

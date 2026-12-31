@@ -1,5 +1,5 @@
 date = "2026-12-27"
 rev = "fc765216cbfc60a8bf86a0d84988b3a33e85bc6e"
-claim = "chrysopoet/damper/xnuu/c18"
+claim = "chrysopoet/damper/machine-budget/c18"
 check = "command ledgerbook summary --measurement damper-admit --batch last --observation admit_us --require-completed --require-median-at-most admit_us=1000"
 status = "pass"
