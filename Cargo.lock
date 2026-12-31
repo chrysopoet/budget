@@ -214,77 +214,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "damper"
-version = "0.1.0"
-dependencies = [
- "damper-fs",
- "damper-testkit",
- "proptest",
-]
-
-[[package]]
-name = "damper-cli"
-version = "0.1.0"
-dependencies = [
- "clap",
- "damper",
- "damper-fs",
- "damper-linux",
- "damper-macos",
- "damper-testkit",
- "jsonschema",
- "serde_json",
-]
-
-[[package]]
-name = "damper-consumer"
-version = "0.1.0"
-dependencies = [
- "damper",
- "damper-fs",
- "damper-macos",
- "damper-testkit",
-]
-
-[[package]]
-name = "damper-fs"
-version = "0.1.0"
-dependencies = [
- "damper",
- "damper-testkit",
- "proptest",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "damper-linux"
-version = "0.1.0"
-dependencies = [
- "damper",
- "damper-testkit",
- "libc",
-]
-
-[[package]]
-name = "damper-macos"
-version = "0.1.0"
-dependencies = [
- "block2",
- "damper",
- "damper-testkit",
- "dispatch2",
- "libc",
-]
-
-[[package]]
-name = "damper-testkit"
-version = "0.1.0"
-dependencies = [
- "damper",
-]
-
-[[package]]
 name = "data-encoding"
 version = "2.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -596,6 +525,77 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "poet-budget"
+version = "0.2.0"
+dependencies = [
+ "poet-budget-fs",
+ "poet-budget-testkit",
+ "proptest",
+]
+
+[[package]]
+name = "poet-budget-cli"
+version = "0.2.0"
+dependencies = [
+ "clap",
+ "jsonschema",
+ "poet-budget",
+ "poet-budget-fs",
+ "poet-budget-linux",
+ "poet-budget-macos",
+ "poet-budget-testkit",
+ "serde_json",
+]
+
+[[package]]
+name = "poet-budget-consumer"
+version = "0.2.0"
+dependencies = [
+ "poet-budget",
+ "poet-budget-fs",
+ "poet-budget-macos",
+ "poet-budget-testkit",
+]
+
+[[package]]
+name = "poet-budget-fs"
+version = "0.2.0"
+dependencies = [
+ "poet-budget",
+ "poet-budget-testkit",
+ "proptest",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "poet-budget-linux"
+version = "0.2.0"
+dependencies = [
+ "libc",
+ "poet-budget",
+ "poet-budget-testkit",
+]
+
+[[package]]
+name = "poet-budget-macos"
+version = "0.2.0"
+dependencies = [
+ "block2",
+ "dispatch2",
+ "libc",
+ "poet-budget",
+ "poet-budget-testkit",
+]
+
+[[package]]
+name = "poet-budget-testkit"
+version = "0.2.0"
+dependencies = [
+ "poet-budget",
+]
 
 [[package]]
 name = "proc-macro2"

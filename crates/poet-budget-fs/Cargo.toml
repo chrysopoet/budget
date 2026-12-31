@@ -1,0 +1,18 @@
+[package]
+name = "poet-budget-fs"
+description = "The file adapter of poet-budget: the ledger of permits shared by every process, and the budget settings."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+poet-budget = { path = "../poet-budget" }
+serde_json.workspace = true
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
+[dev-dependencies]
+proptest.workspace = true
+poet-budget-testkit = { path = "../poet-budget-testkit" }

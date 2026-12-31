@@ -1,0 +1,17 @@
+[package]
+name = "poet-budget-consumer"
+description = "A stand-in for a product that depends on poet-budget. Its tests use the library crates, never the command, to prove that they are enough."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[dev-dependencies]
+poet-budget = { path = "../poet-budget" }
+poet-budget-fs = { path = "../poet-budget-fs" }
+poet-budget-macos = { path = "../poet-budget-macos" }
+poet-budget-testkit = { path = "../poet-budget-testkit" }

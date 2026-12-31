@@ -1,0 +1,20 @@
+spec = 1
+measurement = "damper-linux-psi"
+command = ["sh", "crates/poet-budget-linux/measurements/pressure/run.sh", "{mode}"]
+group = "{mode}"
+order = "interleaved"
+repeat = 3
+timeout = "45s"
+observe = [
+    {name = "some", pointer = "/some", unit = "percent"},
+    {name = "full", pointer = "/full", unit = "percent"},
+    {name = "events", pointer = "/events", unit = "count"},
+    {name = "oom", pointer = "/oom", unit = "count", equals = 0},
+]
+[grid]
+mode = ["idle", "partial", "limited"]
+[conditions]
+item = "chrysopoet/budget/linux-adapter"
+fixture = "Linux ARM64 6.18.60 smolvm. Same 48 MiB tmpfs write. memory.max 128 MiB, high max or 16 MiB. Partial includes one active peer. Sample avg10 at 5s."
+[digests]
+driver = "run.sh"

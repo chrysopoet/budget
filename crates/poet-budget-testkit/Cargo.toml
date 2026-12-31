@@ -1,0 +1,12 @@
+[package]
+name = "poet-budget-testkit"
+description = "Test support for poet-budget: an in-memory ledger and a fake system that fail on demand, and the contracts every ledger and system passes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+poet-budget = { path = "../poet-budget" }

@@ -1,0 +1,20 @@
+[package]
+name = "poet-budget-macos"
+description = "The macOS adapter of poet-budget: physical memory, the memory pressure level, free disk and processes, read from the kernel."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+poet-budget = { path = "../poet-budget" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+block2 = "0.6"
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "block2"] }
+
+[dev-dependencies]
+poet-budget-testkit = { path = "../poet-budget-testkit" }

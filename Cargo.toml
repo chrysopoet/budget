@@ -1,21 +1,21 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/damper",
-    "crates/damper-fs",
-    "crates/damper-macos",
-    "crates/damper-linux",
-    "crates/damper-testkit",
-    "crates/damper-consumer",
-    "crates/damper-cli",
+    "crates/poet-budget",
+    "crates/poet-budget-fs",
+    "crates/poet-budget-macos",
+    "crates/poet-budget-linux",
+    "crates/poet-budget-testkit",
+    "crates/poet-budget-consumer",
+    "crates/poet-budget-cli",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/chrysopoet/damper"
+repository = "https://github.com/chrysopoet/budget"
 publish = true
 
 [workspace.dependencies]

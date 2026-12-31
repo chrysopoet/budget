@@ -1,4 +1,4 @@
 version = 1
-project = "damper"
+project = "budget"
 product_type = "workspace"
-github = "chrysopoet/damper"
+github = "chrysopoet/budget"
