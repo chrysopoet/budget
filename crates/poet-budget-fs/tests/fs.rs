@@ -291,3 +291,77 @@ fn a_flag_wins_over_the_environment_which_wins_over_the_config_file_which_wins_o
         Err(Error::InvalidBudget(_))
     ));
 }
+
+#[test]
+fn cached_sequence_stays_monotonic_across_entries_removes_writes_and_clear() {
+    use poet_budget::{Hold, Holder, Ledger, NewPermit, Session};
+
+    let scratch = Scratch::new("seq-cache");
+    let ledger = FileLedger::at(scratch.path());
+    let pid = std::process::id();
+    let new_lock = |name: &str| NewPermit {
+        volume: Some(1),
+        consumer: Consumer::parse(name).unwrap(),
+        class: Class::Real,
+        cost: Cost::new(GIB, 0),
+        holder: Holder::Lock { pid },
+    };
+    let new_proc = |name: &str| NewPermit {
+        volume: Some(1),
+        consumer: Consumer::parse(name).unwrap(),
+        class: Class::Real,
+        cost: Cost::new(GIB, 0),
+        holder: Holder::Process { pid, started: 42 },
+    };
+
+    // Seed two permits in a first session.
+    let mut session = ledger.begin().unwrap();
+    let (p1, h1) = session.hold(new_lock("a")).unwrap();
+    let (p2, h2) = session.hold(new_lock("b")).unwrap();
+    assert_eq!((p1.seq, p2.seq), (1, 2));
+    drop(session);
+
+    // In a new session: entries() populates max_seq, remove() does not regress it, and
+    // subsequent hold()/record() advance monotonically without re-scanning.
+    let mut session = ledger.begin().unwrap();
+    assert_eq!(session.entries().unwrap().len(), 2);
+    assert!(session.remove(&p2.id).unwrap());
+    let (p3, h3) = session.hold(new_lock("c")).unwrap();
+    let p4 = session.record(new_proc("d")).unwrap();
+    assert!(p3.seq > p2.seq, "seq must not regress after remove");
+    assert_eq!(p4.seq, p3.seq + 1);
+
+    // clear() resets cached max_seq to 0 so the next permit starts at 1.
+    assert_eq!(session.clear().unwrap(), 3);
+    let (p5, h5) = session.hold(new_lock("e")).unwrap();
+    assert_eq!(p5.seq, 1);
+    drop(session);
+
+    // A fresh session calling hold() directly (without entries()) lazily scans existing permits.
+    let mut session = ledger.begin().unwrap();
+    let (p6, h6) = session.hold(new_lock("f")).unwrap();
+    assert_eq!(p6.seq, 2);
+    drop(session);
+
+    // Releasing holds leaves no `.json` or `.lock` files behind.
+    h1.release().unwrap();
+    h2.release().unwrap();
+    h3.release().unwrap();
+    h5.release().unwrap();
+    h6.release().unwrap();
+    assert!(
+        std::fs::read_dir(scratch.path().join("permits"))
+            .unwrap()
+            .next()
+            .is_none(),
+        "released holds must remove both .json and .lock files"
+    );
+
+    // A corrupt record is still rejected when hold() triggers the lazy scan.
+    std::fs::write(scratch.path().join("permits").join("bad.json"), "{").unwrap();
+    let mut session = ledger.begin().unwrap();
+    assert!(matches!(
+        session.hold(new_lock("g")),
+        Err(Error::LedgerCorrupt { .. })
+    ));
+}

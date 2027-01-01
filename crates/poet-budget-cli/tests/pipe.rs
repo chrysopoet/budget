@@ -1,5 +1,5 @@
 //! Keep the pipe in its own test process. A concurrent fork in this process
-//! could briefly retain the read end while another thread launches Damper.
+//! could briefly retain the read end while another thread launches `poet-budget`.
 
 use std::process::Command;
 

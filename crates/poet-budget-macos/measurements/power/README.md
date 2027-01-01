@@ -5,7 +5,7 @@ lanes on one Mac. Each task generates, compresses, expands and verifies
 its input. All are submitted at the start. Task 11 is the foreground
 request, last in its lane. Its response includes queueing. Allocation,
 verification and cleanup inside the task count toward latency. The
-one-lane and two-lane schedules are fixed. They do not change Damper
+one-lane and two-lane schedules are fixed. They do not change `poet-budget`
 permits.
 
 The worker reads its own `RUSAGE_INFO_V6.ri_energy_nj` at both ends of
@@ -29,12 +29,12 @@ the source fixed for the full batch.
 ```sh
 export POWER_SOURCE=battery
 spec=crates/poet-budget-macos/measurements/power/jobs.toml
-ledgerbook spec check "$spec"
-ledgerbook spec run "$spec"
-ledgerbook summary --measurement damper-power-jobs --batch last --require-completed
-ledgerbook compare --measurement damper-power-jobs --batch last --observation efficiency --a workers-1 --b workers-2
-ledgerbook compare --measurement damper-power-jobs --batch last --observation foreground --a workers-1 --b workers-2
-ledgerbook compare --measurement damper-power-jobs --batch last --observation elapsed --a workers-1 --b workers-2
+poet-eval spec check "$spec"
+poet-eval spec run "$spec"
+poet-eval summary --measurement damper-power-jobs --batch last --require-completed
+poet-eval compare --measurement damper-power-jobs --batch last --observation efficiency --a workers-1 --b workers-2
+poet-eval compare --measurement damper-power-jobs --batch last --observation foreground --a workers-1 --b workers-2
+poet-eval compare --measurement damper-power-jobs --batch last --observation elapsed --a workers-1 --b workers-2
 ```
 
 ## Battery result

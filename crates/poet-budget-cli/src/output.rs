@@ -3,7 +3,9 @@
 
 use std::fmt::Write as _;
 
-use poet_budget::{Amount, BudgetSpec, Field, Holder, Record, Refusal, Status};
+use poet_budget::{
+    Amount, Budget, BudgetSpec, Field, Holder, PermitStatus, Reading, Record, Refusal, Status,
+};
 use serde_json::{json, Value as Json};
 
 /// A command's answer, as text and as JSON.
@@ -66,6 +68,33 @@ fn permit_line(record: &Record) -> String {
         size(record.cost.disk),
         record.holder.pid()
     )
+}
+
+fn budget_json(budget: &Budget) -> Json {
+    json!({
+        "memory": budget.memory,
+        "memory_reserve": budget.memory_reserve,
+        "disk": budget.disk,
+        "disk_reserve": budget.disk_reserve,
+    })
+}
+
+fn machine_json(reading: &Reading) -> Json {
+    json!({
+        "memory_total": reading.memory_total,
+        "pressure": reading.pressure.as_str(),
+        "disk_available": reading.disk_available,
+    })
+}
+
+fn write_permit_lines(text: &mut String, permits: &[PermitStatus], indent: &str) {
+    for permit in permits {
+        let footprint = permit
+            .footprint
+            .map(|bytes| format!("\tusing {}", size(bytes)))
+            .unwrap_or_default();
+        let _ = writeln!(text, "{indent}{}{footprint}", permit_line(&permit.record));
+    }
 }
 
 fn permits_with_footprint_json(status: &Status) -> Vec<Json> {
@@ -133,31 +162,16 @@ pub fn status(status: &Status, spec: &BudgetSpec) -> Answer {
         text.push_str("Permits:  none active\n");
     } else {
         let _ = writeln!(text, "Permits:  {} active", status.permits.len());
-        for permit in &status.permits {
-            let footprint = permit
-                .footprint
-                .map(|bytes| format!("\tusing {}", size(bytes)))
-                .unwrap_or_default();
-            let _ = writeln!(text, "  {}{footprint}", permit_line(&permit.record));
-        }
+        write_permit_lines(&mut text, &status.permits, "  ");
     }
 
     Answer {
         text,
         json: json!({
-            "machine": {
-                "memory_total": status.reading.memory_total,
-                "pressure": status.reading.pressure.as_str(),
-                "disk_available": status.reading.disk_available,
-            },
+            "machine": machine_json(&status.reading),
             "settings": settings_json(spec),
-            "budget": {
-                "memory": status.budget.memory,
-                "memory_reserve": status.budget.memory_reserve,
-                "disk": status.budget.disk,
-                "disk_reserve": status.budget.disk_reserve,
-            },
-            "used": { "memory": status.used.memory, "disk": status.used.disk },
+            "budget": budget_json(&status.budget),
+            "used": cost(status.used),
             "headroom": {
                 "memory": mem_headroom,
                 "disk": disk_headroom,
@@ -191,30 +205,14 @@ pub fn listed(status: &Status) -> Answer {
     if status.permits.is_empty() {
         text.push_str("no permits\n");
     }
-    for permit in &status.permits {
-        let footprint = permit
-            .footprint
-            .map(|bytes| format!("\tusing {}", size(bytes)))
-            .unwrap_or_default();
-        let _ = writeln!(text, "{}{footprint}", permit_line(&permit.record));
-    }
-    let permits = permits_with_footprint_json(status);
+    write_permit_lines(&mut text, &status.permits, "");
     Answer {
         text,
         json: json!({
-            "budget": {
-                "memory": status.budget.memory,
-                "memory_reserve": status.budget.memory_reserve,
-                "disk": status.budget.disk,
-                "disk_reserve": status.budget.disk_reserve,
-            },
-            "machine": {
-                "memory_total": status.reading.memory_total,
-                "pressure": status.reading.pressure.as_str(),
-                "disk_available": status.reading.disk_available,
-            },
-            "used": { "memory": status.used.memory, "disk": status.used.disk },
-            "permits": permits,
+            "budget": budget_json(&status.budget),
+            "machine": machine_json(&status.reading),
+            "used": cost(status.used),
+            "permits": permits_with_footprint_json(status),
         }),
     }
 }
@@ -337,12 +335,17 @@ pub fn inspection(view: &poet_budget::Inspection) -> Answer {
 pub fn preview(p: &poet_budget::Preview) -> Answer {
     let settings = settings_json(&p.settings);
     let json = json!({
-        "fits":p.refusal.is_none(),"settings":settings,
-        "budget":{"memory":p.budget.memory,"disk":p.budget.disk,"memory_reserve":p.budget.memory_reserve,"disk_reserve":p.budget.disk_reserve},
-        "pressure":p.reading.pressure.as_str(),"disk_available":p.reading.disk_available,
-        "committed":cost(p.committed),"additional":cost(p.additional),"shortfall":cost(p.shortfall),
-        "disk_space_shortfall":p.disk_space_shortfall,"after_release":cost(p.after_release),
-        "refusal":p.refusal.as_ref().map(|r|refused(r).json)
+        "fits": p.refusal.is_none(),
+        "settings": settings,
+        "budget": budget_json(&p.budget),
+        "pressure": p.reading.pressure.as_str(),
+        "disk_available": p.reading.disk_available,
+        "committed": cost(p.committed),
+        "additional": cost(p.additional),
+        "shortfall": cost(p.shortfall),
+        "disk_space_shortfall": p.disk_space_shortfall,
+        "after_release": cost(p.after_release),
+        "refusal": p.refusal.as_ref().map(|r| refused(r).json),
     });
     let mut text = p.refusal.as_ref().map_or_else(
         || "fits now, no permit reserved\n".to_string(),

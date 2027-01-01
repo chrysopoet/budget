@@ -1,7 +1,7 @@
 # Memory stalls under a cgroup throttle
 
 From the repository root run
-`ledgerbook spec run crates/poet-budget-linux/measurements/pressure/psi.toml`.
+`poet-eval spec run crates/poet-budget-linux/measurements/pressure/psi.toml`.
 The driver starts an ephemeral ARM64 Linux guest with smolvm and Alpine
 per observation. It requires cgroup v2 with a delegated memory controller,
 PSI and writable tmpfs. No host files are mounted.
@@ -13,7 +13,7 @@ memory averages after five seconds, check a nonempty output file and
 zero OOM events, then stop the bounded workload. Completion of the write
 is unnecessary. Compare high events and stall ranges across arms.
 
-Project Ledgerbook batch `20261227T091800-bfa9` ran both controls three
+Project `poet-eval` batch `20261227T091800-bfa9` ran both controls three
 times each. Batch `20261227T091850-1bf1` interleaved all three arms three
 times each. All 15 completed on Linux 6.18.60. Idle had no stalls or high
 events. The active peer arm gave 14.95–16.14% stalls and 102–119 high
