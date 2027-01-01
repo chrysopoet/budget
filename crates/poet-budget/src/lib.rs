@@ -37,6 +37,7 @@
 #![warn(missing_docs)]
 
 mod budget;
+pub mod burst;
 mod damper;
 mod decide;
 pub mod device;
