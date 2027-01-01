@@ -2,15 +2,6 @@ namespace = "chrysopoet/budget"
 
 # ---- next
 
-[[item]]
-id = "chrysopoet/budget/burst-race-to-idle-policy"
-horizon = "next"
-title = "Evaluate short-burst Super-core race-to-idle vs Performance-cluster pacing in budget power policy"
-depends_on = ["materith/cpu/race-to-idle-vs-pacing"]
-category = "experiment"
-design = "Grounded on materith/cpu/race-to-idle-vs-pacing, replay and validate short-burst race-to-idle vs Performance-cluster pacing energy curves against poet-budget power::compare conservatism rules (extending chrysopoet/budget/thermal-saturation-guard beyond long thermal soaks). Controls: Nominal/Fair default baseline, Super-core burst race-to-idle policy, Performance-cluster paced policy, and unobserved-power margin guard. Output: archived poet-eval replay batch and v2 finding in docs/model.toml."
-acceptance = "Replayed traces pass power::compare with conservative unobserved-power bounds and zero latency regressions under Nominal/Fair defaults, publishing a candid positive or negative v2 finding passing cr8map model check and cr8map graph check."
-
 # ---- later
 
 [[item]]
