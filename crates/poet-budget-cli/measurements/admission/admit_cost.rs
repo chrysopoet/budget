@@ -1,6 +1,6 @@
 //! What one decision costs on the real machine: a file ledger in a temporary folder that already
 //! holds a few permits, the macOS system, and many admits and releases, each timed. Prints one JSON
-//! object for ledgerbook: the median microseconds of an admit and of a release, their largest, and
+//! object for poet-eval: the median microseconds of an admit and of a release, their largest, and
 //! whether every admit was admitted. Run by `admit-cost.toml`.
 
 use std::time::Instant;

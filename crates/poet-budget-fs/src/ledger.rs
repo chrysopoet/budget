@@ -67,6 +67,7 @@ impl Ledger for FileLedger {
             ledger: self.clone(),
             permits,
             _lock: file,
+            max_seq: None,
         })
     }
 }
@@ -77,6 +78,7 @@ pub struct FileSession {
     ledger: FileLedger,
     permits: PathBuf,
     _lock: File,
+    max_seq: Option<u64>,
 }
 
 impl FileSession {
@@ -90,8 +92,10 @@ impl FileSession {
 
     /// Every permit, oldest first, with the names of the lock files found. Removes the temporary
     /// files of writers that died: every write happens under the ledger's lock, so none is in use.
-    fn read(&self) -> Result<(Vec<Record>, Vec<String>), Error> {
-        self.scan(None)
+    fn read(&mut self) -> Result<(Vec<Record>, Vec<String>), Error> {
+        let (records, locks) = self.scan(None)?;
+        self.max_seq = Some(records.last().map_or(0, |last| last.seq));
+        Ok((records, locks))
     }
 
     fn scan(
@@ -140,12 +144,20 @@ impl FileSession {
         Ok((records, locks))
     }
 
-    fn next_seq(&self) -> Result<u64, Error> {
-        let (records, _) = self.read()?;
-        Ok(records.last().map_or(1, |last| last.seq + 1))
+    fn next_seq(&mut self) -> Result<u64, Error> {
+        let current = match self.max_seq {
+            Some(max) => max,
+            None => {
+                let (records, _) = self.read()?;
+                records.last().map_or(0, |last| last.seq)
+            }
+        };
+        current
+            .checked_add(1)
+            .ok_or_else(|| Error::unusable(self.permits.display(), "permit sequence overflow"))
     }
 
-    fn write(&self, record: &Record) -> Result<(), Error> {
+    fn write(&mut self, record: &Record) -> Result<(), Error> {
         let path = self.json_path(record.id.as_str());
         let tmp = self.permits.join(format!("{}.json.tmp", record.id));
         let text = to_json(record).to_string();
@@ -155,10 +167,12 @@ impl FileSession {
         written.map_err(|e| {
             let _ = fs::remove_file(&tmp);
             Error::unusable(path.display(), e)
-        })
+        })?;
+        self.max_seq = Some(self.max_seq.map_or(record.seq, |max| max.max(record.seq)));
+        Ok(())
     }
 
-    fn make(&self, permit: NewPermit, id: PermitId) -> Result<Record, Error> {
+    fn make(&mut self, permit: NewPermit, id: PermitId) -> Result<Record, Error> {
         Ok(Record {
             id,
             volume: permit.volume,
@@ -280,6 +294,7 @@ impl Session for FileSession {
     }
 
     fn clear(&mut self) -> Result<usize, Error> {
+        self.max_seq = None;
         let unusable = |e: io::Error| Error::unusable(self.permits.display(), e);
         let mut count = 0;
         for item in fs::read_dir(&self.permits).map_err(unusable)? {
@@ -294,6 +309,7 @@ impl Session for FileSession {
                 let _ = fs::remove_file(&path);
             }
         }
+        self.max_seq = Some(0);
         Ok(count)
     }
 }
@@ -309,12 +325,8 @@ pub struct FileHold {
 impl Hold for FileHold {
     fn release(mut self) -> Result<(), Error> {
         let mut session = self.ledger.begin()?;
-        let path = session.json_path(self.id.as_str());
-        match fs::remove_file(&path) {
-            Ok(()) => {}
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(Error::unusable(path.display(), e)),
-        }
+        // Release the permit lock while holding the ledger transaction lock so `session.remove`
+        // deletes both `.json` and `.lock` in a single pass (including on Windows).
         drop(self.file.take());
         session.remove(&self.id)?;
         Ok(())

@@ -90,7 +90,7 @@ check = "test crates/poet-budget-cli/tests/architecture.rs::every_poet_budget_cr
 [[claim]]
 id = "c18"
 text = "A decision with eight permits held takes at most 1 ms at the median on this Mac"
-check = "command ledgerbook summary --measurement damper-admit --batch last --observation admit_us --require-completed --require-median-at-most admit_us=1000"
+check = "command cargo run -q --manifest-path ../../eval/src/Cargo.toml --bin poet-eval -- summary --db \"$HOME/.chrysopoet/workspaces/chrysopoet/poet-eval/poet-eval.db\" --measurement damper-admit --batch last --observation admit_us --require-completed --require-median-at-most admit_us=1000"
 
 [[claim]]
 id = "c19"
