@@ -11,6 +11,14 @@ category = "experiment"
 design = "Grounded on materith/cpu/race-to-idle-vs-pacing, replay and validate short-burst race-to-idle vs Performance-cluster pacing energy curves against poet-budget power::compare conservatism rules (extending chrysopoet/budget/thermal-saturation-guard beyond long thermal soaks). Controls: Nominal/Fair default baseline, Super-core burst race-to-idle policy, Performance-cluster paced policy, and unobserved-power margin guard. Output: archived poet-eval replay batch and v2 finding in docs/model.toml."
 acceptance = "Replayed traces pass power::compare with conservative unobserved-power bounds and zero latency regressions under Nominal/Fair defaults, publishing a candid positive or negative v2 finding passing cr8work model check and cr8work graph check."
 
+[[item]]
+id = "chrysopoet/budget/sustained-thermal-coexistence"
+horizon = "next"
+title = "Sustained thermal and LUT4 coexistence guard in poet-budget"
+category = "experiment"
+design = "Grounded on verified ordinith/coreml/sustained-thermal-lut4-policy (b1268f7, batch 20270101T001843-2ac2) and materith/thermal-recovery-physics (0f1e7f8). Add pure, std-only, caller-driven pub mod thermal to poet-budget (OsThermalState, ThermalPolicy, ThermalObservation, CoexistenceMode, ThermalCoexistenceGuard) coupling 2-window .fair-masked escalation, 2-window lingering-.fair recovery, severe/parity/unknown sticky fallback with explicit reset(), and DRAM-contention isolation guard directly to WavePolicy/WaveGate, backed by ADR claim c28."
+acceptance = "poet-budget passes check repos/budget/src (including zero-dependency core test), cr8work adr verify (c28), cr8work impact --diff --symbols --org (breaking=0), and poet-eval replay verification against Ordinith thermal ramp and DRAM-contention controls."
+
 # ---- later
 
 [[item]]

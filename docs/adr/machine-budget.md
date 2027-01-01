@@ -136,6 +136,11 @@ check = "test crates/poet-budget-consumer/tests/devices.rs::weighted_partition_m
 id = "c27"
 text = "Boundary cases show that excess usage prevents over-admission and a smaller reading never reduces the reservation."
 check = "test crates/poet-budget/tests/rules.rs::each_live_holder_costs_at_least_its_permits_and_at_least_its_footprint"
+
+[[claim]]
+id = "c28"
+text = "Sustained thermal coexistence guard escalates on two .fair-masked degraded windows, recovers on two lingering-.fair windows, latches sticky fallback on severe/parity/unknown/critical breaches until reset, and rejects unisolated DRAM-contention recovery."
+check = "test crates/poet-budget/src/thermal.rs::fair_masked_escalation_lingering_fair_recovery_sticky_fallback_and_dram_isolation"
 +++
 # Machine-Wide Memory and Disk Admission Budget
 
@@ -167,6 +172,7 @@ check = "test crates/poet-budget/tests/rules.rs::each_live_holder_costs_at_least
 
 - **Device placement:** Compares equal, single, and binary-searched weighted partitions of homogeneous units across independent calibrated pools, respecting local capacity and transfer cost, quiescing prior assignments before repartitioning unfinished work on device loss.
 - **Power comparisons:** Evaluates paired traces with matching task IDs, foreground roles, and power conditions, bounding unobserved intervals between zero and an independently justified ceiling; credits changes only when worst-case candidate efficiency beats best-case baseline without regressing correctness, elapsed time, or foreground latency. Neither offline comparison performs live admission.
+- **Sustained thermal coexistence (`thermal`):** Pure caller-driven state machine (`ThermalCoexistenceGuard`) coupling 2-window `.fair`-masked escalation, 2-window lingering-`.fair` recovery, fail-closed sticky fallback (severe retention drop, `Critical`/`Unknown` OS state, parity breach, invalid telemetry) with explicit `reset()`, and DRAM-contention isolation directly to `WavePolicy` and `WaveGate`.
 
 ### Crates and Interface
 
