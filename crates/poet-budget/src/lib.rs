@@ -47,6 +47,7 @@ pub mod power;
 pub mod replay;
 mod request;
 mod system;
+pub mod thermal;
 pub mod units;
 pub mod wave;
 
