@@ -30,8 +30,10 @@ impl WavePolicy {
     }
 
     /// Balanced default calibrated on Apple Silicon unified memory alongside active model
-    /// decode (`chrysopoet/swarm-model-contention`): up to 2 active units with a 4 ms cooldown,
-    /// cutting decode slowdown by >3x while retaining fast swarm throughput.
+    /// decode: up to 2 active units with a 4 ms cooldown, cutting peak process-tree swarm
+    /// footprint by ~164 MiB while keeping live dense 9B `llama-server` decode slowdown
+    /// within the `<= 15%` bound (`-12.2%..-13.9%` quiet, `chrysopoet/swarm-bound-tighten`;
+    /// `-4.45%` on synthetic Metal GEMV, `chrysopoet/swarm-model-contention`).
     pub const fn model_friendly() -> Self {
         Self {
             max_in_flight: 2,
@@ -39,8 +41,10 @@ impl WavePolicy {
         }
     }
 
-    /// Strict single-file pacing (`max_in_flight = 1`, 4 ms cooldown) for tight decode
-    /// retention targets (`>= 97%` decode retention) or constrained memory/thermal envelopes.
+    /// Strict single-file pacing (`max_in_flight = 1`, 4 ms cooldown) for higher decode
+    /// retention (`~91%–93%` beside live dense 9B `llama-server` in
+    /// `chrysopoet/swarm-bound-tighten`; `>= 97%` on synthetic Metal GEMV) or constrained
+    /// memory/thermal envelopes.
     pub const fn conservative() -> Self {
         Self {
             max_in_flight: 1,
