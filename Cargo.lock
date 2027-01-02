@@ -528,7 +528,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "poet-budget"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "poet-budget-fs",
  "poet-budget-testkit",
@@ -537,7 +537,7 @@ dependencies = [
 
 [[package]]
 name = "poet-budget-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "jsonschema",
@@ -551,7 +551,7 @@ dependencies = [
 
 [[package]]
 name = "poet-budget-consumer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "poet-budget",
  "poet-budget-fs",
@@ -561,7 +561,7 @@ dependencies = [
 
 [[package]]
 name = "poet-budget-fs"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "poet-budget",
  "poet-budget-testkit",
@@ -572,7 +572,7 @@ dependencies = [
 
 [[package]]
 name = "poet-budget-linux"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libc",
  "poet-budget",
@@ -581,7 +581,7 @@ dependencies = [
 
 [[package]]
 name = "poet-budget-macos"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "block2",
  "dispatch2",
@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "poet-budget-testkit"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "poet-budget",
 ]

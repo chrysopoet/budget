@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 
 use poet_budget::{
-    Admission, Amount, BudgetSpec, Class, Consumer, Cost, Damper, Error, Field, Request,
+    Admission, Amount, Budget, BudgetSpec, Class, Consumer, Cost, Error, Field, Request,
 };
 use poet_budget_fs::{read_budget_with, FileLedger, Place};
 use poet_budget_testkit::FakeSystem;
@@ -43,11 +43,11 @@ impl Drop for Scratch {
     }
 }
 
-fn damper_at(dir: &Path) -> Damper<FileLedger, FakeSystem> {
+fn budget_at(dir: &Path) -> Budget<FileLedger, FakeSystem> {
     let mut spec = BudgetSpec::default();
     spec.set(Field::Memory, Amount::Bytes(4 * GIB));
     spec.set(Field::MemoryReserve, Amount::Bytes(0));
-    Damper::new(FileLedger::at(dir), FakeSystem::new(), spec)
+    Budget::new(FileLedger::at(dir), FakeSystem::new(), spec)
 }
 
 /// The text of a permit file the ledger wrote itself.
@@ -55,13 +55,13 @@ fn good_record() -> &'static str {
     static GOOD: OnceLock<String> = OnceLock::new();
     GOOD.get_or_init(|| {
         let scratch = Scratch::new("good");
-        let damper = damper_at(scratch.path());
+        let budget = budget_at(scratch.path());
         let request = Request::new(
             Consumer::parse("indexer").unwrap(),
             Class::Speculative,
             Cost::new(GIB, 1 << 20),
         );
-        let Admission::Admitted(_permit) = damper.admit(&request).unwrap() else {
+        let Admission::Admitted(_permit) = budget.admit(&request).unwrap() else {
             panic!("the first permit was refused");
         };
         let permits = scratch.path().join("permits");
@@ -77,15 +77,15 @@ fn good_record() -> &'static str {
 /// A ledger with `bytes` as one permit file lists or refuses it as corrupt, and `clear` empties it.
 fn read_record(bytes: &[u8]) -> Result<(), TestCaseError> {
     let scratch = Scratch::new("record");
-    let damper = damper_at(scratch.path());
-    damper.list().unwrap();
+    let budget = budget_at(scratch.path());
+    budget.list().unwrap();
     std::fs::write(scratch.path().join("permits").join("x.json"), bytes).unwrap();
-    match damper.list() {
+    match budget.list() {
         Ok(_) | Err(Error::LedgerCorrupt { .. }) => {}
         Err(other) => return Err(TestCaseError::fail(format!("{other:?}"))),
     }
-    damper.clear().unwrap();
-    prop_assert!(damper.list().unwrap().permits.is_empty());
+    budget.clear().unwrap();
+    prop_assert!(budget.list().unwrap().permits.is_empty());
     Ok(())
 }
 

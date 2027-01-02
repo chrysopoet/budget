@@ -7,13 +7,13 @@ The file adapters of `poet-budget`: the ledger of permits as a folder of files, 
 ```rust
 let place = poet_budget_fs::Place::here()?;                  // ~/.chrysopoet/budget/
 let spec = poet_budget_fs::read_budget(&place, &[])?;        // default, config.toml, POET_BUDGET_*
-let budget = poet_budget::Damper::new(place.ledger(), system, spec);
+let budget = poet_budget::Budget::new(place.ledger(), system, spec);
 ```
 
 | Item | Does |
 |---|---|
 | `Place::here()`, `Place::for_home(home)` | `poet-budget`'s folder: `~/.chrysopoet/budget/`, or under another home |
-| `Place::ledger()`, `Place::config()` | The ledger in `ledger/`, and the path of `config.toml` |
+| `Place::home()`, `Place::root()`, `Place::ledger()`, `Place::config()` | The home directory, the data folder, the ledger in `ledger/`, and the path of `config.toml` |
 | `FileLedger::at(dir)` | A ledger in any folder; every process that opens the same folder shares it |
 | `read_budget(place, overrides)` | The budget: the default, then `config.toml`, then `POET_BUDGET_MEMORY`, `POET_BUDGET_MEMORY_RESERVE`, `POET_BUDGET_DISK`, `POET_BUDGET_DISK_RESERVE`, then the overrides. A later source wins |
 | `read_budget_with(place, overrides, env)` | The same, with the environment read through `env` |

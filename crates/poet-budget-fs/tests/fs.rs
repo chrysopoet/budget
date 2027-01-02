@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Barrier};
 
 use poet_budget::{
-    Admission, Amount, BudgetSpec, Class, Consumer, Cost, Damper, Error, Field, Request,
+    Admission, Amount, Budget, BudgetSpec, Class, Consumer, Cost, Error, Field, Request,
 };
 use poet_budget_fs::{read_budget_with, FileLedger, Place};
 use poet_budget_testkit::{ledger_contract, FakeSystem};
@@ -20,7 +20,7 @@ fn inspection_preserves_unreadable_records_and_interrupted_writes() {
     let dir = Scratch::new("inspect");
     let permits = dir.0.join("permits");
     std::fs::create_dir(&permits).unwrap();
-    let damper = Damper::new(
+    let budget = Budget::new(
         FileLedger::at(&dir.0),
         FakeSystem::new(),
         BudgetSpec::default(),
@@ -29,15 +29,15 @@ fn inspection_preserves_unreadable_records_and_interrupted_writes() {
     let pending = permits.join("old.tmp");
     std::fs::write(&path, [255]).unwrap();
     std::fs::write(&pending, "pending").unwrap();
-    let reviewed = damper.selection().unwrap();
-    assert_eq!(damper.inspect().unwrap().unreadable, ["bad.json"]);
+    let reviewed = budget.selection().unwrap();
+    assert_eq!(budget.inspect().unwrap().unreadable, ["bad.json"]);
     assert_eq!(std::fs::read(&path).unwrap(), [255]);
     assert_eq!(std::fs::read(&pending).unwrap(), b"pending");
     std::fs::write(&path, "changed").unwrap();
-    assert_eq!(damper.clear_reviewed(&reviewed).unwrap(), None);
+    assert_eq!(budget.clear_reviewed(&reviewed).unwrap(), None);
     assert_eq!(std::fs::read(&path).unwrap(), b"changed");
     assert_eq!(
-        damper.clear_reviewed(&damper.selection().unwrap()).unwrap(),
+        budget.clear_reviewed(&budget.selection().unwrap()).unwrap(),
         Some(1)
     );
 }
@@ -111,13 +111,13 @@ fn concurrent_requests_never_admit_more_than_the_budget() {
             let start = Arc::clone(&start);
             std::thread::spawn(move || {
                 // Each thread opens the ledger itself, as each process does.
-                let damper = Damper::new(
+                let budget = Budget::new(
                     FileLedger::at(dir),
                     FakeSystem::new(),
                     fixed_budget(4 * GIB),
                 );
                 start.wait();
-                match damper.admit(&request(&format!("t{i}"), GIB)).unwrap() {
+                match budget.admit(&request(&format!("t{i}"), GIB)).unwrap() {
                     Admission::Admitted(permit) => Some(permit),
                     Admission::Refused(_) => None,
                 }
@@ -129,15 +129,15 @@ fn concurrent_requests_never_admit_more_than_the_budget() {
         .filter_map(|handle| handle.join().unwrap())
         .collect();
     assert_eq!(permits.len(), 4, "exactly 4 of 1 GiB fit a budget of 4 GiB");
-    let damper = Damper::new(
+    let budget = Budget::new(
         FileLedger::at(scratch.path()),
         FakeSystem::new(),
         fixed_budget(4 * GIB),
     );
-    assert_eq!(damper.list().unwrap().used.memory, 4 * GIB);
+    assert_eq!(budget.list().unwrap().used.memory, 4 * GIB);
     drop(permits);
     assert!(
-        damper.list().unwrap().permits.is_empty(),
+        budget.list().unwrap().permits.is_empty(),
         "dropped permits are freed"
     );
 }
@@ -149,12 +149,12 @@ fn child_holds_a_permit_until_killed() {
         return;
     };
     let dir = PathBuf::from(dir);
-    let damper = Damper::new(
+    let budget = Budget::new(
         FileLedger::at(&dir),
         FakeSystem::new(),
         fixed_budget(4 * GIB),
     );
-    let Admission::Admitted(permit) = damper.admit(&request("child", GIB)).unwrap() else {
+    let Admission::Admitted(permit) = budget.admit(&request("child", GIB)).unwrap() else {
         panic!("the child was refused");
     };
     // The test harness can prefix stdout with the test name. Publish a
@@ -189,12 +189,12 @@ fn a_permit_is_freed_when_its_process_is_killed() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let id = std::fs::read_to_string(ready).unwrap();
-    let damper = Damper::new(
+    let budget = Budget::new(
         FileLedger::at(scratch.path()),
         FakeSystem::new(),
         fixed_budget(4 * GIB),
     );
-    let live: Vec<String> = damper
+    let live: Vec<String> = budget
         .list()
         .unwrap()
         .permits
@@ -206,7 +206,7 @@ fn a_permit_is_freed_when_its_process_is_killed() {
     child.kill().unwrap();
     child.wait().unwrap();
     assert!(
-        damper.list().unwrap().permits.is_empty(),
+        budget.list().unwrap().permits.is_empty(),
         "the killed process's permit is freed"
     );
     assert!(
@@ -221,16 +221,16 @@ fn a_permit_is_freed_when_its_process_is_killed() {
 #[test]
 fn a_record_that_cannot_be_read_is_an_error_and_clear_removes_it() {
     let scratch = Scratch::new("corrupt");
-    let damper = Damper::new(
+    let budget = Budget::new(
         FileLedger::at(scratch.path()),
         FakeSystem::new(),
         fixed_budget(4 * GIB),
     );
-    assert!(damper.list().unwrap().permits.is_empty());
+    assert!(budget.list().unwrap().permits.is_empty());
     std::fs::write(scratch.path().join("permits").join("bad.json"), "{").unwrap();
-    assert!(matches!(damper.list(), Err(Error::LedgerCorrupt { .. })));
-    assert_eq!(damper.clear().unwrap(), 1);
-    assert!(damper.list().unwrap().permits.is_empty());
+    assert!(matches!(budget.list(), Err(Error::LedgerCorrupt { .. })));
+    assert_eq!(budget.clear().unwrap(), 1);
+    assert!(budget.list().unwrap().permits.is_empty());
 }
 
 #[test]

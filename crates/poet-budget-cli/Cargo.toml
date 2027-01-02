@@ -1,6 +1,6 @@
 [package]
 name = "poet-budget-cli"
-description = "The poet-budget command: inspect status, list the budget and its permits, admit, release and clear."
+description = "The poet-budget command: show status, inspect permits, admit, release and clear."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -101,7 +101,7 @@ pub struct Record {
 }
 
 impl Record {
-    /// Memory is shared by all volumes. A legacy record with no volume stays charged.
+    /// Memory is shared by all volumes. An unscoped record (`volume: None`) stays charged.
     pub(crate) fn cost_on(&self, volume: Option<u64>) -> Cost {
         match (self.volume, volume) {
             (Some(held), Some(requested)) if held != requested => Cost::new(self.cost.memory, 0),

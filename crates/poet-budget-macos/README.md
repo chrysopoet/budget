@@ -6,7 +6,7 @@ The macOS machine adapter for `poet-budget`: `MacSystem`, the `System` port read
 
 ```rust
 let system = poet_budget_macos::MacSystem::new(&home)?;  // free disk is read on the volume of `home`
-let budget = poet_budget::Damper::new(ledger, system, spec);
+let budget = poet_budget::Budget::new(ledger, system, spec);
 ```
 
 On any other system, `MacSystem::new` is `Error::UnsupportedSystem`, so a caller learns it at once, and the crate still builds there.

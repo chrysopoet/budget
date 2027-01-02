@@ -1,6 +1,6 @@
 # poet-budget-linux
 
-Pass `LinuxSystem::new(home)?` to `poet_budget::Damper` on Linux. Use one ledger per
+Pass `LinuxSystem::new(home)?` to `poet_budget::Budget` on Linux. Use one ledger per
 machine with a common PID namespace, clock and resource scope. The
 adapter requires procfs, PSI and a cgroup v2 mount at /sys/fs/cgroup.
 It checks visible ancestors for tighter memory limits. Ancestors hidden

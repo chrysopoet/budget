@@ -114,7 +114,7 @@ check = "test crates/poet-budget/tests/rules.rs::disk_follows_the_device_while_m
 
 [[claim]]
 id = "c23"
-text = "A stored permit retains its device ID. Legacy records without an ID still load and malformed IDs are refused."
+text = "A stored permit retains its device ID or null when unscoped; records missing the volume key or with malformed IDs are refused."
 check = "test crates/poet-budget-fs/src/ledger.rs::a_record_reads_back_as_it_was_written"
 
 [[claim]]
@@ -151,7 +151,7 @@ check = "test crates/poet-budget/src/burst.rs::burst_policy_routes_deferrable_co
 
 ## Current State
 
-`poet-budget` is a library and CLI (`poet-budget status`, `list`, `inspect`, `admit`, `release`, `clear`, `schema`) that coordinates a single machine-wide memory and per-volume disk budget across independent processes without a daemon. It decides whether a unit of work may start; it never spawns or kills processes itself.
+`poet-budget` is a library and CLI (`poet-budget status`, `inspect`, `admit`, `release`, `clear`, `schema`) that coordinates a single machine-wide memory and per-volume disk budget across independent processes without a daemon. It decides whether a unit of work may start; it never spawns or kills processes itself.
 
 ### Admission Rules and Priority Classes
 
@@ -168,7 +168,7 @@ check = "test crates/poet-budget/src/burst.rs::burst_policy_routes_deferrable_co
 ### Waiting, Disk Volumes, and Platform Adapters
 
 - **Bounded waiting (`admit_until`):** Drops the ledger transaction between retries, waits on pressure signals or a retry interval (at most 25 ms on macOS), and returns the latest refusal at deadline expiry without reserving late. Permanently oversized requests fail immediately.
-- **Per-volume disk accounting:** An existing write path (defaulting to the home directory) selects a volume via a single open descriptor's free space and device ID. Paths on the same device share disk reservations; records without a device ID count on every volume. Memory stays machine-wide.
+- **Per-volume disk accounting:** An existing write path (defaulting to the home directory) selects a volume via a single open descriptor's free space and device ID. Paths on the same device share disk reservations; unscoped records (`volume: null`) count on every volume. Memory stays machine-wide.
 - **macOS (`poet-budget-macos`):** Reads `hw.memsize`, `kern.memorystatus_vm_pressure_level`, `proc_pid_rusage` (`phys_footprint`), `proc_pidinfo` start times, and `fstatfs` non-purgeable free bytes (`f_bavail * f_bsize`).
 - **Linux (`poet-budget-linux`):** Reads procfs, PSI ten-second averages (warn at `some >= 10%`, critical at `full >= 25%`), unified cgroup v2 `memory.max` and ancestor pressure, `fstatvfs` free space, and boot-time + start-tick PID identity; reports approximate RSS. Missing pressure readings fail closed.
 - **Windows:** Reports `UnsupportedSystem` for live admission while supporting ledger-only `release` and `clear`.
@@ -182,7 +182,7 @@ check = "test crates/poet-budget/src/burst.rs::burst_policy_routes_deferrable_co
 
 ### Crates and Interface
 
-- `poet-budget` (zero-dependency core: `Damper`, `Ledger`, `Session`, `Hold`, `System`), `poet-budget-fs`, `poet-budget-macos`, `poet-budget-linux`, `poet-budget-testkit`, `poet-budget-consumer`, and `poet-budget-cli` (exit code `3` for budget refusal, `1` for errors, `2` for invalid usage).
+- `poet-budget` (zero-dependency core: `Budget`, `BudgetSpec`, `ResolvedBudget`, `Ledger`, `Session`, `Hold`, `System`), `poet-budget-fs`, `poet-budget-macos`, `poet-budget-linux`, `poet-budget-testkit`, `poet-budget-consumer`, and `poet-budget-cli` (exit code `3` for budget refusal, `1` for errors, `2` for invalid usage).
 
 ## Rationale & Trade-offs
 

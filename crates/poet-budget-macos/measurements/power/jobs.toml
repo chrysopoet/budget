@@ -1,6 +1,6 @@
 # One process per observation, under 256 MiB, two minutes per power source.
 spec = 1
-measurement = "damper-power-jobs"
+measurement = "poet-budget-power-jobs"
 group = "workers-{workers}"
 setup = ["sh","-ec",'''
 clang -O2 -Wall -Wextra -Werror -fblocks -framework Foundation -framework IOKit -lz \

@@ -21,7 +21,7 @@ pub enum CliError {
     NoTerminal(&'static str),
     /// The confirmation typed was not the one asked for, so nothing was removed.
     NotConfirmed,
-    Damper(Error),
+    Budget(Error),
 }
 
 #[cfg(test)]
@@ -35,16 +35,16 @@ error_codes! {
     CliError::Prompt(_) => "prompt", CliError::Prompt(io::Error::other("x"));
     CliError::NoTerminal(_) => "no_terminal", CliError::NoTerminal("--yes");
     CliError::NotConfirmed => "not_confirmed", CliError::NotConfirmed;
-    CliError::Damper(Error::InvalidRequest(_)) => "invalid_request", CliError::Damper(Error::InvalidRequest("x".into()));
-    CliError::Damper(Error::InvalidBudget(_)) => "invalid_budget", CliError::Damper(Error::InvalidBudget("x".into()));
-    CliError::Damper(Error::NoSuchPermit(_)) => "no_such_permit", CliError::Damper(Error::NoSuchPermit("x".into()));
-    CliError::Damper(Error::NoSuchProcess(_)) => "no_such_process", CliError::Damper(Error::NoSuchProcess(1));
-    CliError::Damper(Error::UnsupportedSystem) => "unsupported_system", CliError::Damper(Error::UnsupportedSystem);
-    CliError::Damper(Error::LedgerBusy) => "ledger_busy", CliError::Damper(Error::LedgerBusy);
-    CliError::Damper(Error::LedgerCorrupt { .. }) => "ledger_corrupt", CliError::Damper(Error::LedgerCorrupt { path: "x".into(), detail: "x".into() });
-    CliError::Damper(Error::SystemUnreadable { .. }) => "system_unreadable", CliError::Damper(unreadable());
-    CliError::Damper(Error::NoHome) => "no_home", CliError::Damper(Error::NoHome);
-    CliError::Damper(Error::Unusable { .. }) => "unusable", CliError::Damper(Error::unusable("x", "x"));
+    CliError::Budget(Error::InvalidRequest(_)) => "invalid_request", CliError::Budget(Error::InvalidRequest("x".into()));
+    CliError::Budget(Error::InvalidBudget(_)) => "invalid_budget", CliError::Budget(Error::InvalidBudget("x".into()));
+    CliError::Budget(Error::NoSuchPermit(_)) => "no_such_permit", CliError::Budget(Error::NoSuchPermit("x".into()));
+    CliError::Budget(Error::NoSuchProcess(_)) => "no_such_process", CliError::Budget(Error::NoSuchProcess(1));
+    CliError::Budget(Error::UnsupportedSystem) => "unsupported_system", CliError::Budget(Error::UnsupportedSystem);
+    CliError::Budget(Error::LedgerBusy) => "ledger_busy", CliError::Budget(Error::LedgerBusy);
+    CliError::Budget(Error::LedgerCorrupt { .. }) => "ledger_corrupt", CliError::Budget(Error::LedgerCorrupt { path: "x".into(), detail: "x".into() });
+    CliError::Budget(Error::SystemUnreadable { .. }) => "system_unreadable", CliError::Budget(unreadable());
+    CliError::Budget(Error::NoHome) => "no_home", CliError::Budget(Error::NoHome);
+    CliError::Budget(Error::Unusable { .. }) => "unusable", CliError::Budget(Error::unusable("x", "x"));
 }
 
 impl CliError {
@@ -53,13 +53,13 @@ impl CliError {
             Self::Usage(_)
             | Self::NoTerminal(_)
             | Self::NotConfirmed
-            | Self::Damper(
+            | Self::Budget(
                 Error::InvalidRequest(_)
                 | Error::InvalidBudget(_)
                 | Error::NoSuchPermit(_)
                 | Error::NoSuchProcess(_),
             ) => 2,
-            Self::Prompt(_) | Self::Damper(_) => 1,
+            Self::Prompt(_) | Self::Budget(_) => 1,
         }
     }
 }
@@ -71,7 +71,7 @@ impl fmt::Display for CliError {
             Self::Prompt(error) => write!(f, "could not ask on the terminal: {error}"),
             Self::NoTerminal(flag) => write!(f, "there is no terminal to ask on; pass {flag}"),
             Self::NotConfirmed => write!(f, "not confirmed, so no permit was removed"),
-            Self::Damper(error) => write!(f, "{error}{}", next_step(error)),
+            Self::Budget(error) => write!(f, "{error}{}", next_step(error)),
         }
     }
 }
@@ -79,7 +79,7 @@ impl fmt::Display for CliError {
 /// What to do next, in the words of this command. The library's errors do not say it.
 fn next_step(error: &Error) -> &'static str {
     match error {
-        Error::NoSuchPermit(_) => "; see the permits with `poet-budget list`",
+        Error::NoSuchPermit(_) => "; see the permits with `poet-budget status`",
         Error::LedgerCorrupt { .. } => "; `poet-budget clear` removes every permit",
         Error::LedgerBusy => "; try again",
         Error::InvalidBudget(_) => "; see `poet-budget schema` for the settings",
@@ -89,7 +89,7 @@ fn next_step(error: &Error) -> &'static str {
 
 impl From<Error> for CliError {
     fn from(error: Error) -> Self {
-        Self::Damper(error)
+        Self::Budget(error)
     }
 }
 
@@ -139,9 +139,9 @@ mod tests {
 
     #[test]
     fn the_command_adds_what_to_do_next() {
-        let message = CliError::Damper(Error::NoSuchPermit("abc".into())).to_string();
+        let message = CliError::Budget(Error::NoSuchPermit("abc".into())).to_string();
         assert!(
-            message.ends_with("see the permits with `poet-budget list`"),
+            message.ends_with("see the permits with `poet-budget status`"),
             "{message}"
         );
     }

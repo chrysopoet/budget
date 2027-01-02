@@ -1,4 +1,4 @@
-//! Pinned Proportion capacity fixture, revision d497cb9.
+//! Pinned synthetic device capacity fixture.
 use poet_budget::device::{
     plan, Device,
     Policy::{Equal, Single, Weighted},

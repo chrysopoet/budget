@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use poet_budget::{
-    Admission, Amount, BudgetSpec, Class, Consumer, Cost, Damper, Error, Field, Pressure, Reason,
+    Admission, Amount, Budget, BudgetSpec, Class, Consumer, Cost, Error, Field, Pressure, Reason,
     Request,
 };
 use poet_budget_fs::{FileLedger, Place};
@@ -23,7 +23,7 @@ fn forecasts_do_not_admit_a_compiler_while_the_model_child_still_holds_memory() 
     let home = Home::new("observations");
     let mut spec = BudgetSpec::default();
     spec.set(Field::Memory, Amount::Bytes(4 * GIB));
-    let host = Damper::new(Place::for_home(&home.0).ledger(), FakeSystem::new(), spec);
+    let host = Budget::new(Place::for_home(&home.0).ledger(), FakeSystem::new(), spec);
     let request = |name, bytes| {
         Request::new(
             Consumer::parse(name).unwrap(),
@@ -94,7 +94,7 @@ fn compounder_can_dispatch_only_while_holding_a_live_permit() {
     let mut budget = BudgetSpec::default();
     budget.set(Field::Memory, Amount::Bytes(4 * GIB));
     budget.set(Field::Disk, Amount::Bytes(4 * GIB));
-    let host = Damper::new(Place::for_home(&home.0).ledger(), FakeSystem::new(), budget);
+    let host = Budget::new(Place::for_home(&home.0).ledger(), FakeSystem::new(), budget);
     let job = |memory, disk| {
         Request::new(
             Consumer::parse("index").unwrap(),
@@ -175,8 +175,8 @@ fn two_products_share_one_budget_and_speculation_gives_way() {
     spec.set(Field::Memory, Amount::Bytes(4 * GIB));
     spec.set(Field::MemoryReserve, Amount::Bytes(GIB));
     let system = FakeSystem::new();
-    let indexer = Damper::new(place.ledger(), system.clone(), spec);
-    let prefetcher = Damper::new(
+    let indexer = Budget::new(place.ledger(), system.clone(), spec);
+    let prefetcher = Budget::new(
         FileLedger::at(place.root().join("ledger")),
         system.clone(),
         spec,
@@ -237,7 +237,7 @@ fn a_product_reads_the_real_machine_where_it_is_supported() {
     let home = Home::new("machine");
     match poet_budget_macos::MacSystem::new(&home.0) {
         Ok(system) => {
-            let damper = Damper::new(
+            let budget = Budget::new(
                 Place::for_home(&home.0).ledger(),
                 system,
                 BudgetSpec::default(),
@@ -247,14 +247,14 @@ fn a_product_reads_the_real_machine_where_it_is_supported() {
                 Class::Real,
                 Cost::new(MIB, 0),
             );
-            let status = damper.list().unwrap();
+            let status = budget.list().unwrap();
             assert!(status.reading.memory_total > 0);
             assert!(status.budget.memory > 0);
             if status.reading.pressure != Pressure::Critical {
-                let Admission::Admitted(permit) = damper.admit(&request).unwrap() else {
+                let Admission::Admitted(permit) = budget.admit(&request).unwrap() else {
                     panic!("1 MiB of real work refused");
                 };
-                let listed = damper.list().unwrap();
+                let listed = budget.list().unwrap();
                 assert_eq!(listed.permits.len(), 1);
                 assert!(
                     listed.permits[0].footprint.is_some(),

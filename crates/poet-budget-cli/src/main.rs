@@ -1,5 +1,5 @@
-//! The `poet-budget` command: shows a status overview, lists the machine-wide budget and its
-//! permits, admits work for a process, releases a permit and clears them all. It parses arguments,
+//! The `poet-budget` command: shows machine headroom, budget and active permits, inspects ledger
+//! state, admits work for a process, releases a permit and clears them all. It parses arguments,
 //! calls the `poet-budget` library and prints the answer, following the command-line rules of the
 //! principles: results on standard output, everything else on standard error, `--json` for scripts,
 //! and prompts only on a terminal.
@@ -16,7 +16,7 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 use poet_budget::{
-    Admission, Amount, BudgetSpec, Class, Consumer, Cost, Damper, Error, Field, NoSystem, PermitId,
+    Admission, Amount, Budget, BudgetSpec, Class, Consumer, Cost, Error, Field, NoSystem, PermitId,
     Request,
 };
 use poet_budget_fs::{FileLedger, Place};
@@ -42,7 +42,6 @@ const START_HERE: &str =
 disk. A program asks before it starts work, and gets a permit or a refusal that says what to drop.
 
   poet-budget status                                       machine headroom, budget and active permits
-  poet-budget list                                         the budget, the machine and every permit
   poet-budget admit --consumer indexer --each-memory 2GiB  ask for 2 GiB for the calling shell
   poet-budget release ID                                   give a permit back
 
@@ -106,7 +105,9 @@ impl BudgetArgs {
 #[derive(Subcommand)]
 enum Command {
     /// Show an overview of machine RAM/disk headroom, configured budget and reserves, and active
-    /// permits in the ledger. Permits whose holders have ended are freed first.
+    /// permits in the ledger. Permits whose holders have ended are freed first. On macOS and Linux
+    /// the budget settings come from the flags, POET_BUDGET_<SETTING>, then
+    /// ~/.chrysopoet/budget/config.toml (its form: `poet-budget schema`).
     Status {
         /// Existing path on the volume whose disk headroom and budget to show.
         #[arg(long)]
@@ -116,17 +117,6 @@ enum Command {
     },
     /// Inspect live, ended, uncertain and unreadable permits without reclaiming them (macOS and Linux).
     Inspect,
-    /// Show the budget in bytes, the machine's memory, pressure and free disk, and every live
-    /// permit. Permits whose holders have ended are freed first. On macOS and Linux the budget
-    /// settings come from the flags, POET_BUDGET_<SETTING>, then ~/.chrysopoet/budget/config.toml
-    /// (its form: `poet-budget schema`).
-    List {
-        /// Existing path on the volume whose disk budget and totals to show.
-        #[arg(long)]
-        write_path: Option<PathBuf>,
-        #[command(flatten)]
-        budget: BudgetArgs,
-    },
     /// Ask to start work for a process. Prints the permit, or the refusal with its reason and the
     /// permits to drop first, and exits 3 when refused. The permit is bound to the process and its
     /// start time: it is freed by `poet-budget release`, or when the process ends. Sizes are bytes,
@@ -171,7 +161,7 @@ enum Command {
     },
     /// Give a permit back by its id, whoever holds it.
     Release {
-        /// The permit's id, as `poet-budget list` shows it.
+        /// The permit's id, as `poet-budget status` shows it.
         id: String,
     },
     /// Remove every permit, whoever holds it. Asks for 'permits' to be typed, unless --yes is given.
@@ -294,36 +284,27 @@ fn interactive() -> bool {
         || (io::stdin().is_terminal() && io::stderr().is_terminal())
 }
 
-/// The user's home directory.
-fn home() -> Result<PathBuf, CliError> {
-    match std::env::home_dir() {
-        Some(home) if !home.as_os_str().is_empty() => Ok(home),
-        _ => Err(Error::NoHome.into()),
-    }
-}
-
 /// The budget coordinator of this machine: the ledger in the home directory, the native system
 /// with free disk defaulting to the home volume, and the budget from flags, the environment and the
 /// config file.
 fn machine_with_spec(
     budget: &BudgetArgs,
-) -> Result<(Damper<FileLedger, NativeSystem>, BudgetSpec), CliError> {
-    let home = home()?;
-    let system = NativeSystem::new(&home)?;
-    let place = Place::for_home(&home);
+) -> Result<(Budget<FileLedger, NativeSystem>, BudgetSpec), CliError> {
+    let place = Place::here()?;
+    let system = NativeSystem::new(place.home())?;
     let spec = poet_budget_fs::read_budget(&place, &budget.overrides())?;
-    Ok((Damper::new(place.ledger(), system, spec), spec))
+    Ok((Budget::new(place.ledger(), system, spec), spec))
 }
 
-fn machine(budget: &BudgetArgs) -> Result<Damper<FileLedger, NativeSystem>, CliError> {
+fn machine(budget: &BudgetArgs) -> Result<Budget<FileLedger, NativeSystem>, CliError> {
     Ok(machine_with_spec(budget)?.0)
 }
 
 /// The ledger alone: releasing and clearing read nothing of the machine, so they work on every
 /// system.
-fn ledger_only() -> Result<Damper<FileLedger, NoSystem>, CliError> {
-    let place = Place::for_home(&home()?);
-    Ok(Damper::new(place.ledger(), NoSystem, BudgetSpec::default()))
+fn ledger_only() -> Result<Budget<FileLedger, NoSystem>, CliError> {
+    let place = Place::here()?;
+    Ok(Budget::new(place.ledger(), NoSystem, BudgetSpec::default()))
 }
 
 /// A size given to a flag: bytes, or a number with a binary unit. A percentage is refused.
@@ -353,20 +334,20 @@ fn parent_pid() -> u32 {
 fn run(command: Command) -> Result<Outcome, CliError> {
     match command {
         Command::Status { budget, write_path } => {
-            let (damper, spec) = machine_with_spec(&budget)?;
+            let (coordinator, spec) = machine_with_spec(&budget)?;
             Ok(Outcome::Done(output::status(
-                &damper.list_at(write_path.as_deref())?,
+                &coordinator.list_at(write_path.as_deref())?,
                 &spec,
             )))
         }
         Command::Inspect => {
-            let home = home()?;
-            let damper = Damper::new(
-                Place::for_home(&home).ledger(),
-                NativeSystem::new(&home)?,
+            let place = Place::here()?;
+            let coordinator = Budget::new(
+                place.ledger(),
+                NativeSystem::new(place.home())?,
                 BudgetSpec::default(),
             );
-            Ok(Outcome::Done(output::inspection(&damper.inspect()?)))
+            Ok(Outcome::Done(output::inspection(&coordinator.inspect()?)))
         }
         Command::Schema => {
             let document = schema::document();
@@ -375,9 +356,6 @@ fn run(command: Command) -> Result<Outcome, CliError> {
                 json: document,
             }))
         }
-        Command::List { budget, write_path } => Ok(Outcome::Done(output::listed(
-            &machine(&budget)?.list_at(write_path.as_deref())?,
-        ))),
         Command::Admit {
             write_path,
             preview,
@@ -405,9 +383,9 @@ fn run(command: Command) -> Result<Outcome, CliError> {
                 size(&now_disk, "--now-disk")?,
             ));
             request.write_path = write_path;
-            let damper = machine(&budget)?;
+            let coordinator = machine(&budget)?;
             if preview {
-                let result = damper.preview(&request)?;
+                let result = coordinator.preview(&request)?;
                 let answer = output::preview(&result);
                 return Ok(if result.refusal.is_some() {
                     Outcome::Refused(answer)
@@ -416,7 +394,7 @@ fn run(command: Command) -> Result<Outcome, CliError> {
                 });
             }
             Ok(
-                match damper.admit_for(&request, pid.unwrap_or_else(parent_pid))? {
+                match coordinator.admit_for(&request, pid.unwrap_or_else(parent_pid))? {
                     Admission::Admitted(record) => Outcome::Done(output::admitted(&record)),
                     Admission::Refused(refusal) => Outcome::Refused(output::refused(&refusal)),
                 },
@@ -432,8 +410,8 @@ fn run(command: Command) -> Result<Outcome, CliError> {
             preview,
             expect,
         } => {
-            let damper = ledger_only()?;
-            let reviewed = damper.selection()?;
+            let coordinator = ledger_only()?;
+            let reviewed = coordinator.selection()?;
             let (answer, marker) = output::selection(&reviewed);
             if preview {
                 return Ok(Outcome::Done(answer));
@@ -456,7 +434,7 @@ fn run(command: Command) -> Result<Outcome, CliError> {
                     return Err(CliError::NotConfirmed);
                 }
             }
-            let removed = damper.clear_reviewed(&reviewed)?.ok_or_else(changed)?;
+            let removed = coordinator.clear_reviewed(&reviewed)?.ok_or_else(changed)?;
             Ok(Outcome::Done(output::cleared(removed)))
         }
     }
@@ -477,7 +455,7 @@ mod tests {
             // A command ends where its explanation begins: after two spaces.
             .map(|line| line.trim_start().split("  ").next().unwrap())
             .collect();
-        assert!(commands.len() >= 4, "{commands:?}");
+        assert!(commands.len() >= 3, "{commands:?}");
         for command in commands {
             let parsed = Cli::command().try_get_matches_from(command.split_whitespace());
             assert!(parsed.is_ok(), "'{command}' does not parse: {parsed:?}");

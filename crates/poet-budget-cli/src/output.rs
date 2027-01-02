@@ -4,7 +4,8 @@
 use std::fmt::Write as _;
 
 use poet_budget::{
-    Amount, Budget, BudgetSpec, Field, Holder, PermitStatus, Reading, Record, Refusal, Status,
+    Amount, BudgetSpec, Field, Holder, PermitStatus, Reading, Record, Refusal, ResolvedBudget,
+    Status,
 };
 use serde_json::{json, Value as Json};
 
@@ -74,7 +75,7 @@ fn permit_line(record: &Record) -> String {
     )
 }
 
-fn budget_json(budget: &Budget) -> Json {
+fn budget_json(budget: &ResolvedBudget) -> Json {
     json!({
         "memory": budget.memory,
         "memory_reserve": budget.memory_reserve,
@@ -182,40 +183,6 @@ pub fn status(status: &Status, spec: &BudgetSpec) -> Answer {
                 "speculative_memory": spec_mem_headroom,
                 "speculative_disk": spec_disk_headroom,
             },
-            "permits": permits_with_footprint_json(status),
-        }),
-    }
-}
-
-pub fn listed(status: &Status) -> Answer {
-    let mut text = String::new();
-    let _ = writeln!(
-        text,
-        "memory: {} of {} used, {} reserved for real work; machine {} at {} pressure",
-        size(status.used.memory),
-        size(status.budget.memory),
-        size(status.budget.memory_reserve),
-        size(status.reading.memory_total),
-        status.reading.pressure.as_str()
-    );
-    let _ = writeln!(
-        text,
-        "disk: {} of {} used, {} reserved for real work; {} free",
-        size(status.used.disk),
-        size(status.budget.disk),
-        size(status.budget.disk_reserve),
-        size(status.reading.disk_available)
-    );
-    if status.permits.is_empty() {
-        text.push_str("no permits\n");
-    }
-    write_permit_lines(&mut text, &status.permits, "");
-    Answer {
-        text,
-        json: json!({
-            "budget": budget_json(&status.budget),
-            "machine": machine_json(&status.reading),
-            "used": cost(status.used),
             "permits": permits_with_footprint_json(status),
         }),
     }

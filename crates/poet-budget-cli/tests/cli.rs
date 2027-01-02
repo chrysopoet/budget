@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use poet_budget::{Admission, BudgetSpec, Class, Consumer, Cost, Damper, Request};
+use poet_budget::{Admission, Budget, BudgetSpec, Class, Consumer, Cost, Request};
 use poet_budget_fs::Place;
 use poet_budget_testkit::FakeSystem;
 use serde_json::Value as Json;
@@ -72,8 +72,8 @@ impl Machine {
     }
 
     /// A budget coordinator on this home's ledger with a fake machine, to hold permits from the test itself.
-    fn library(&self) -> Damper<poet_budget_fs::FileLedger, FakeSystem> {
-        Damper::new(
+    fn library(&self) -> Budget<poet_budget_fs::FileLedger, FakeSystem> {
+        Budget::new(
             Place::for_home(&self.home).ledger(),
             FakeSystem::new(),
             BudgetSpec::default(),
@@ -241,12 +241,12 @@ fn status_shows_headroom_budget_and_active_permits_in_text_and_json() {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
-fn list_admit_and_release_print_json_that_matches_the_schema() {
+fn status_admit_and_release_print_json_that_matches_the_schema() {
     let machine = Machine::new("admit");
     let path = machine.home.to_str().unwrap();
     json_error(
         &machine.run(&[
-            "list",
+            "status",
             "--write-path",
             machine.home.join("absent").to_str().unwrap(),
             "--json",
@@ -273,14 +273,14 @@ fn list_admit_and_release_print_json_that_matches_the_schema() {
     assert_eq!(preview["fits"], true);
     let inspected = json_out(&machine.run(&["inspect", "--json"]), 0, "inspect");
     assert_eq!(inspected["permits"], Json::Array(vec![]));
-    let listed = json_out(
-        &machine.run(&["list", "--write-path", path, "--json"]),
+    let status = json_out(
+        &machine.run(&["status", "--write-path", path, "--json"]),
         0,
-        "list",
+        "status",
     );
-    assert_eq!(listed["permits"], Json::Array(vec![]));
-    assert!(listed["machine"]["memory_total"].as_u64().unwrap() > 0);
-    assert!(listed["budget"]["memory"].as_u64().unwrap() > 0);
+    assert_eq!(status["permits"], Json::Array(vec![]));
+    assert!(status["machine"]["memory_total"].as_u64().unwrap() > 0);
+    assert!(status["budget"]["memory"].as_u64().unwrap() > 0);
 
     let admitted = json_out(
         &machine.run(&[
@@ -303,17 +303,17 @@ fn list_admit_and_release_print_json_that_matches_the_schema() {
     assert_eq!(admitted["permit"]["holder"]["kind"], "process");
     let id = admitted["permit"]["id"].as_str().unwrap().to_string();
 
-    let listed = json_out(&machine.run(&["list", "--json"]), 0, "list");
-    assert_eq!(listed["permits"][0]["id"], id.as_str());
-    assert!(listed["permits"][0]["footprint"].as_u64().unwrap() > 0);
-    assert_eq!(listed["used"]["memory"], 2 << 20);
-    let text = machine.run(&["list"]);
+    let status = json_out(&machine.run(&["status", "--json"]), 0, "status");
+    assert_eq!(status["permits"][0]["id"], id.as_str());
+    assert!(status["permits"][0]["footprint"].as_u64().unwrap() > 0);
+    assert_eq!(status["used"]["memory"], 2 << 20);
+    let text = machine.run(&["status"]);
     assert!(stdout(&text).contains(&id), "{}", stdout(&text));
 
     let released = json_out(&machine.run(&["release", &id, "--json"]), 0, "release");
     assert_eq!(released["released"], id.as_str());
-    let listed = json_out(&machine.run(&["list", "--json"]), 0, "list");
-    assert_eq!(listed["permits"], Json::Array(vec![]));
+    let status = json_out(&machine.run(&["status", "--json"]), 0, "status");
+    assert_eq!(status["permits"], Json::Array(vec![]));
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -359,13 +359,13 @@ fn a_permit_bound_to_a_process_is_freed_when_the_process_is_killed() {
         "admit",
     );
     assert_eq!(admitted["permit"]["holder"]["pid"], sleeper.id());
-    let listed = json_out(&machine.run(&["list", "--json"]), 0, "list");
-    assert_eq!(listed["permits"].as_array().unwrap().len(), 1);
+    let status = json_out(&machine.run(&["status", "--json"]), 0, "status");
+    assert_eq!(status["permits"].as_array().unwrap().len(), 1);
 
     sleeper.kill().unwrap();
     sleeper.wait().unwrap();
-    let listed = json_out(&machine.run(&["list", "--json"]), 0, "list");
-    assert_eq!(listed["permits"], Json::Array(vec![]));
+    let status = json_out(&machine.run(&["status", "--json"]), 0, "status");
+    assert_eq!(status["permits"], Json::Array(vec![]));
 
     json_error(
         &machine.run(&[
@@ -387,7 +387,7 @@ fn a_permit_bound_to_a_process_is_freed_when_the_process_is_killed() {
 #[test]
 fn another_system_is_reported_as_unsupported() {
     let machine = Machine::new("unsupported");
-    json_error(&machine.run(&["list", "--json"]), 1, "unsupported_system");
+    json_error(&machine.run(&["status", "--json"]), 1, "unsupported_system");
     json_error(
         &machine.run(&[
             "admit",
@@ -444,7 +444,7 @@ fn release_and_clear_work_on_the_ledger_alone() {
     assert!(missing["error"]["message"]
         .as_str()
         .unwrap()
-        .contains("poet-budget list"));
+        .contains("poet-budget status"));
     let text = machine.run(&["release", first.id().as_str()]);
     assert_eq!(text.status.code(), Some(2));
     assert!(
@@ -620,12 +620,13 @@ fn the_schema_lists_every_output_and_error_code_and_matches_its_snapshot() {
         document["$schema"],
         "https://json-schema.org/draft/2020-12/schema"
     );
-    for output in ["status", "list", "admit", "release", "clear", "error"] {
+    for output in ["status", "admit", "release", "clear", "error"] {
         assert!(
             !document["outputs"][output].is_null(),
             "no schema for {output}"
         );
     }
+    assert!(document["outputs"]["list"].is_null());
     let codes = &document["$defs"]["error"]["properties"]["error"]["properties"]["code"]["enum"];
     for code in [
         "usage",

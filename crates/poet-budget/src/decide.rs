@@ -1,7 +1,7 @@
 //! The rule that admits or refuses a request, given the budget, a reading of the machine and the
 //! permits held. It reads nothing itself, so every case is tested with plain values.
 
-use crate::{Budget, Class, Cost, Footprint, Observed, Pressure, Reading, Record, Request};
+use crate::{Class, Cost, Footprint, Observed, Pressure, Reading, Record, Request, ResolvedBudget};
 use std::collections::BTreeMap;
 
 /// The table of refusal reasons: one row per reason a caller can act on. It generates the enum, its
@@ -140,7 +140,7 @@ fn lower_class_newest_first(live: &[Observed], class: Class) -> Vec<usize> {
 pub(crate) fn decide(
     request: &Request,
     cost: Cost,
-    budget: &Budget,
+    budget: &ResolvedBudget,
     reading: &Reading,
     live: &[Observed],
 ) -> Result<(), Refusal> {
@@ -198,7 +198,7 @@ pub(crate) fn decide(
     Err(Refusal::bare(reason))
 }
 
-pub(crate) fn limit(class: Class, budget: &Budget) -> Cost {
+pub(crate) fn limit(class: Class, budget: &ResolvedBudget) -> Cost {
     let whole = Cost::new(budget.memory, budget.disk);
     match class {
         Class::Real => whole,

@@ -439,8 +439,9 @@ fn from_json(text: &str, stem: &str) -> Result<Record, String> {
     };
     Ok(Record {
         volume: match value.get("volume") {
-            None | Some(Json::Null) => None,
+            Some(Json::Null) => None,
             Some(_) => Some(number_of(&value, "volume")?),
+            None => return Err("'volume' is missing".to_string()),
         },
         id: PermitId::parse(&id).map_err(|e| e.to_string())?,
         consumer: Consumer::parse(&text_of(&value, "consumer")?).map_err(|e| e.to_string())?,
@@ -464,28 +465,31 @@ mod tests {
                 started: 1_700_000_000_000_000,
             },
         ] {
-            let record = Record {
-                volume: Some(19),
-                id: PermitId::parse("abc123").unwrap(),
-                consumer: Consumer::parse("indexer").unwrap(),
-                class: Class::Speculative,
-                cost: Cost::new(1 << 30, 5),
-                holder,
-                seq: 12,
-            };
-            let text = to_json(&record).to_string();
-            let mut legacy = to_json(&record);
-            legacy.as_object_mut().unwrap().remove("volume");
-            let old = from_json(&legacy.to_string(), "abc123").unwrap();
-            assert_eq!(old.volume, None);
-            assert_eq!(old.cost, record.cost);
-            legacy["volume"] = json!("broken");
-            assert!(from_json(&legacy.to_string(), "abc123").is_err());
-            assert_eq!(from_json(&text, "abc123"), Ok(record));
-            assert!(
-                from_json(&text, "other").is_err(),
-                "the id must be the file name"
-            );
+            for volume in [Some(19), None] {
+                let record = Record {
+                    volume,
+                    id: PermitId::parse("abc123").unwrap(),
+                    consumer: Consumer::parse("indexer").unwrap(),
+                    class: Class::Speculative,
+                    cost: Cost::new(1 << 30, 5),
+                    holder,
+                    seq: 12,
+                };
+                let text = to_json(&record).to_string();
+                assert_eq!(from_json(&text, "abc123"), Ok(record.clone()));
+                assert!(
+                    from_json(&text, "other").is_err(),
+                    "the id must be the file name"
+                );
+                let mut missing = to_json(&record);
+                missing.as_object_mut().unwrap().remove("volume");
+                assert!(
+                    from_json(&missing.to_string(), "abc123").is_err(),
+                    "a missing volume key must be refused"
+                );
+                missing["volume"] = json!("broken");
+                assert!(from_json(&missing.to_string(), "abc123").is_err());
+            }
         }
         assert!(from_json("{", "a").is_err());
         assert!(from_json(r#"{"id":"a"}"#, "a").is_err());

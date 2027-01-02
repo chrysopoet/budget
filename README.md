@@ -53,7 +53,7 @@ fi
 Exit `3` means refused by the budget; release suggested lower-class permits once their work ends, then retry. From Rust:
 
 ```rust
-use poet_budget::{Admission, BudgetSpec, Class, Consumer, Cost, Damper, Request};
+use poet_budget::{Admission, Budget, BudgetSpec, Class, Consumer, Cost, Request};
 use poet_budget_fs::FileLedger;
 use poet_budget_testkit::FakeSystem;
 
@@ -61,7 +61,7 @@ fn main() -> Result<(), poet_budget::Error> {
     // A ledger of its own, and a stand-in for the machine. A program on macOS takes
     // `poet_budget_fs::Place::here()?.ledger()` and `poet_budget_macos::MacSystem::new(home)?`.
     let dir = std::env::temp_dir().join(format!("poet-budget-quick-start-{}", std::process::id()));
-    let budget = Damper::new(FileLedger::at(&dir), FakeSystem::new(), BudgetSpec::default());
+    let budget = Budget::new(FileLedger::at(&dir), FakeSystem::new(), BudgetSpec::default());
 
     let each = Cost::new(512 << 20, 0); // 512 MiB of memory, no disk
     let request = Request::new(Consumer::parse("indexer")?, Class::Real, each);
@@ -80,7 +80,7 @@ fn main() -> Result<(), poet_budget::Error> {
 ## Explore further
 
 - **Start here / Go further:** Start with [chrysopoet/fit](https://github.com/chrysopoet/fit) (`poet fit`) for single-model sizing; combine `poet-budget` with [chrysopoet/sandbox](https://github.com/chrysopoet/sandbox) and runnable recipes in [chrysopoet/examples](https://github.com/chrysopoet/examples).
-- **Commands & schema:** `poet-budget --help` lists subcommands (`status`, `list`, `inspect`, `admit`, `release`, `clear`, `schema`), and `poet-budget schema` prints the JSON Schema for `~/.chrysopoet/budget/config.toml` and every `--json` output.
+- **Commands & schema:** `poet-budget --help` lists subcommands (`status`, `inspect`, `admit`, `release`, `clear`, `schema`), and `poet-budget schema` prints the JSON Schema for `~/.chrysopoet/budget/config.toml` and every `--json` output.
 - **Design & state:** See [docs/STATE.md](docs/STATE.md) and [`docs/adr/machine-budget.md`](docs/adr/machine-budget.md).
 - **Crates:** [core](crates/poet-budget/README.md), [file ledger & settings](crates/poet-budget-fs/README.md), [macOS adapter](crates/poet-budget-macos/README.md), [Linux adapter](crates/poet-budget-linux/README.md), [CLI](crates/poet-budget-cli/README.md), [testkit](crates/poet-budget-testkit/README.md), and [consumer tests](crates/poet-budget-consumer/README.md).
 
