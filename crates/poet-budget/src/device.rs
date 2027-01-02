@@ -5,7 +5,7 @@ use std::ops::Range;
 /// Per-device inputs for one workload and calibration profile.
 #[derive(Clone, Copy, Debug)]
 pub struct Device {
-    /// Proportion's local bound. Use zero for a lost device or unknown capacity.
+    /// Per-device local unit bound. Use zero for a lost device or unknown capacity.
     pub max_units: u64,
     /// Compute time per unit in nanoseconds. Zero is uncalibrated.
     pub compute_ns: Option<u64>,

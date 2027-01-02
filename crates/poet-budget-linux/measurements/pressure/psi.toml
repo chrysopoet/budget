@@ -1,5 +1,5 @@
 spec = 1
-measurement = "damper-linux-psi"
+measurement = "poet-budget-linux-psi"
 command = ["sh", "crates/poet-budget-linux/measurements/pressure/run.sh", "{mode}"]
 group = "{mode}"
 order = "interleaved"

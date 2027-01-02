@@ -11,7 +11,7 @@
 //! # Quick start
 //!
 //! ```
-//! use poet_budget::{Admission, BudgetSpec, Class, Consumer, Cost, Damper, Request};
+//! use poet_budget::{Admission, Budget, BudgetSpec, Class, Consumer, Cost, Request};
 //! use poet_budget_fs::FileLedger;
 //! use poet_budget_testkit::FakeSystem;
 //!
@@ -19,7 +19,7 @@
 //!     // A ledger of its own, and a stand-in for the machine. A program on macOS takes
 //!     // `poet_budget_fs::Place::here()?.ledger()` and `poet_budget_macos::MacSystem::new(home)?`.
 //!     let dir = std::env::temp_dir().join(format!("poet-budget-quick-start-{}", std::process::id()));
-//!     let budget = Damper::new(FileLedger::at(&dir), FakeSystem::new(), BudgetSpec::default());
+//!     let budget = Budget::new(FileLedger::at(&dir), FakeSystem::new(), BudgetSpec::default());
 //!
 //!     let each = Cost::new(512 << 20, 0); // 512 MiB of memory, no disk
 //!     let request = Request::new(Consumer::parse("indexer")?, Class::Real, each);
@@ -38,7 +38,6 @@
 
 mod budget;
 pub mod burst;
-mod damper;
 mod decide;
 pub mod device;
 mod error;
@@ -47,16 +46,17 @@ mod ledger;
 pub mod power;
 pub mod replay;
 mod request;
+mod spec;
 mod system;
 pub mod thermal;
 pub mod units;
 pub mod wave;
 
-pub use budget::{Amount, Budget, BudgetSpec, Field};
-pub use damper::{Admission, Damper, Dispatch, Permit, PermitStatus, Status, Wait};
+pub use budget::{Admission, Budget, Dispatch, Permit, PermitStatus, Status, Wait};
 pub use decide::{Reason, Refusal};
 pub use error::Error;
 pub use inspect::{Footprint, Inspection, Life, Observed, Preview};
 pub use ledger::{Entry, Hold, Holder, Ledger, NewPermit, PermitId, Record, Selection, Session};
 pub use request::{Class, Consumer, Cost, Request};
+pub use spec::{Amount, BudgetSpec, Field, ResolvedBudget};
 pub use system::{NoSystem, Pressure, ProcessInfo, Reading, System};

@@ -19,6 +19,6 @@ times each. All 15 completed on Linux 6.18.60. Idle had no stalls or high
 events. The active peer arm gave 14.95–16.14% stalls and 102–119 high
 events. The throttled writer alone gave 28.99–32.61% and 102 high events.
 No OOM events occurred. Some and full tracked each other in these samples.
-The rule in ADR xnuu separates the three observed ranges. Tests supply
+The rule in the machine-budget ADR separates the three observed ranges. Tests supply
 different some and full values. This small fixture cannot establish
 optimal thresholds for a real user's workload.

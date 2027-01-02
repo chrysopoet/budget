@@ -31,10 +31,10 @@ export POWER_SOURCE=battery
 spec=crates/poet-budget-macos/measurements/power/jobs.toml
 poet-eval spec check "$spec"
 poet-eval spec run "$spec"
-poet-eval summary --measurement damper-power-jobs --batch last --require-completed
-poet-eval compare --measurement damper-power-jobs --batch last --observation efficiency --a workers-1 --b workers-2
-poet-eval compare --measurement damper-power-jobs --batch last --observation foreground --a workers-1 --b workers-2
-poet-eval compare --measurement damper-power-jobs --batch last --observation elapsed --a workers-1 --b workers-2
+poet-eval summary --measurement poet-budget-power-jobs --batch last --require-completed
+poet-eval compare --measurement poet-budget-power-jobs --batch last --observation efficiency --a workers-1 --b workers-2
+poet-eval compare --measurement poet-budget-power-jobs --batch last --observation foreground --a workers-1 --b workers-2
+poet-eval compare --measurement poet-budget-power-jobs --batch last --observation elapsed --a workers-1 --b workers-2
 ```
 
 ## Battery result
@@ -74,7 +74,7 @@ lane retained a 1.4% process-energy edge (`11.245` vs. `11.087 tasks/J`,
 `powermetrics` traces (`67_000 mW` burst ceiling) through
 `poet_budget::power::compare` showed that CPU-lane battery/AC changes do not
 survive conservative gap bounds, whereas only Heavy thermal whole-package
-saturation justifies pacing or shifting eligible work to ANE. `Damper`'s
+saturation justifies pacing or shifting eligible work to ANE. `Budget`'s
 default memory/disk admission rule therefore remains unchanged; callers
 needing paced background swarms can use `poet_budget::wave`.
 

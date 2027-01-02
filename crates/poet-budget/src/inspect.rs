@@ -1,8 +1,8 @@
 //! Read-only permit accounting.
 use crate::decide::{decide, limit, used};
 use crate::{
-    Budget, BudgetSpec, Cost, Entry, Error, Holder, Reading, Record, Refusal, Request, Selection,
-    System,
+    BudgetSpec, Cost, Entry, Error, Holder, Reading, Record, Refusal, Request, ResolvedBudget,
+    Selection, System,
 };
 
 /// Whether admission would keep this permit.
@@ -137,7 +137,7 @@ pub struct Preview {
     /// Settings after overrides.
     pub settings: BudgetSpec,
     /// Resolved bytes.
-    pub budget: Budget,
+    pub budget: ResolvedBudget,
     /// Pressure and free space.
     pub reading: Reading,
     /// Current effective usage including the caller's own report.

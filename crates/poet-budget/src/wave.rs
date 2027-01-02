@@ -76,7 +76,7 @@ pub enum WaveDecision {
 
 /// Pure, caller-clocked wave admission gate.
 ///
-/// The gate issues no OS permits or sleeps; callers check it alongside [`crate::Damper`]
+/// The gate issues no OS permits or sleeps; callers check it alongside [`crate::Budget`]
 /// before starting a background unit and report completions via [`WaveGate::finish`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WaveGate {

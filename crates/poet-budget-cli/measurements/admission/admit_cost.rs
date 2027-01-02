@@ -5,7 +5,7 @@
 
 use std::time::Instant;
 
-use poet_budget::{Admission, Amount, BudgetSpec, Class, Consumer, Cost, Damper, Field, Request};
+use poet_budget::{Admission, Amount, Budget, BudgetSpec, Class, Consumer, Cost, Field, Request};
 use poet_budget_fs::FileLedger;
 use poet_budget_macos::MacSystem;
 
@@ -32,7 +32,7 @@ fn main() {
     // A budget in bytes, so the run is the same whatever memory the machine has.
     let mut spec = BudgetSpec::default();
     spec.set(Field::Memory, Amount::Bytes(1 << 30));
-    let damper = Damper::new(FileLedger::at(&dir), system, spec);
+    let budget = Budget::new(FileLedger::at(&dir), system, spec);
     let request = Request::new(
         Consumer::parse("measure").expect("a valid name"),
         Class::Real,
@@ -42,7 +42,7 @@ fn main() {
     let mut passed = true;
     let mut held = Vec::new();
     for _ in 0..HELD {
-        match damper.admit(&request) {
+        match budget.admit(&request) {
             Ok(Admission::Admitted(permit)) => held.push(permit),
             _ => passed = false,
         }
@@ -50,7 +50,7 @@ fn main() {
     let (mut admits, mut releases) = (Vec::new(), Vec::new());
     for _ in 0..ROUNDS {
         let start = Instant::now();
-        let answer = damper.admit(&request);
+        let answer = budget.admit(&request);
         admits.push(start.elapsed().as_micros());
         match answer {
             Ok(Admission::Admitted(permit)) => {

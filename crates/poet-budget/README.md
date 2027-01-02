@@ -1,6 +1,6 @@
 # poet-budget
 
-The core of `poet-budget`: requests, the budget, the rule that admits or refuses, and `Damper`, which makes every decision. It holds no I/O and depends on nothing, and on no adapter ([machine-budget ADR](../../docs/adr/machine-budget.md)).
+The core of `poet-budget`: requests, the budget specification, the rule that admits or refuses, and `Budget`, which makes every decision. It holds no I/O and depends on nothing, and on no adapter ([machine-budget ADR](../../docs/adr/machine-budget.md)).
 
 ## Use
 
@@ -19,10 +19,10 @@ cannot support an improvement. The [synthetic controls](../poet-budget-consumer/
 exercise the comparison only. Live admission is unchanged.
 
 Use `device::plan` for offline comparisons on independent memory pools.
-Supply Proportion unit limits, transfer times and matching compute times.
+Supply per-device unit limits, transfer times and matching compute times.
 Set a lost device's limit to zero. Quiesce old work and retry only unfinished
-ranges. The [fixture](../poet-budget-consumer/tests/devices.txt) copies Proportion
-revision `d497cb9`. Its rates are synthetic. A plan grants no permit.
+ranges. The [fixture](../poet-budget-consumer/tests/devices.txt) holds a pinned
+synthetic capacity table. Its rates are synthetic. A plan grants no permit.
 
 At the estimator boundary map allocated bytes to `units::Reservation`, measured
 residency to `units::Resident` and the machine limit to `units::Capacity`.
@@ -31,7 +31,7 @@ reservations and measured footprint. Unknown residency leaves the reservation
 in force. Use `Duration` for elapsed time and add it to a monotonic `Instant`
 with `checked_add` for a deadline.
 
-For planned work, validate the footprint in the host and call `Damper::dispatch`
+For planned work, validate the footprint in the host and call `Budget::dispatch`
 at execution time. Only `Dispatch::Ready` permits work. Hold its permit through
 completion, including any cancellation cleanup. A wait reserves nothing. The
 host sets a deadline and retries after a change. A refusal requires replanning.
@@ -50,19 +50,19 @@ Check actual releases and ask for admission again before starting work.
 The crate documentation's Quick start, which is the main README's, runs as a doc test. In short:
 
 ```rust
-let damper = Damper::new(place.ledger(), system, spec);           // the adapters the caller takes
+let budget = Budget::new(place.ledger(), system, spec);           // the adapters the caller takes
 let request = Request::new(Consumer::parse("indexer")?, Class::Real, Cost::new(512 << 20, 0))
     .units(4)                                                       // the next 4 units
     .now(Cost::new(used_memory, 0));                                // what it uses already
-match damper.admit(&request)? {
+match budget.admit(&request)? {
     Admission::Admitted(permit) => { /* work; drop the permit or call permit.release() */ }
     Admission::Refused(refusal) => { /* refusal.reason, and refusal.to_drop to release first */ }
 }
 ```
 
-Use `request.writing_under(path)` to select the volume of an existing path and `list_at(Some(path))` to see its reserved totals. Set `Reading.volume` to a device ID in adapters that support paths. Ledger adapters must copy `NewPermit.volume` to `Record.volume`. For older records without an ID, use `None` to count their disk on every volume until release.
+Use `request.writing_under(path)` to select the volume of an existing path and `list_at(Some(path))` to see its reserved totals. Set `Reading.volume` to a device ID in adapters that support paths. Ledger adapters must copy `NewPermit.volume` to `Record.volume`. Use `None` for unscoped records whose disk counts on every volume until release.
 
-| `Damper` call | Does |
+| `Budget` call | Does |
 |---|---|
 | `admit_until(request, deadline, wait)` | Try immediately, then retry temporary refusals before a monotonic deadline. Returns the last refusal at expiry. On macOS use `poet_budget_macos::MacWait::new()` for pressure notifications and periodic checks for released permits. |
 | `admit(request)` | A `Permit` held by this process, or a `Refusal`. The permit is freed by `release()`, by `Drop`, or when the process ends |

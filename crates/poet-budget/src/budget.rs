@@ -1,318 +1,327 @@
-//! The budget: how much memory and disk every consumer together may hold, and the reserve that only
-//! real work may use. Each setting is bytes, or a percentage of what the machine has.
+//! The interface a caller uses: admit, release, list and clear, over a ledger and a system.
 
 use std::fmt;
+use std::time::Instant;
 
-use crate::{Error, Reading};
+use crate::decide::{decide, total};
+use crate::{
+    BudgetSpec, Cost, Error, Hold, Holder, Ledger, NewPermit, PermitId, Reading, Record, Refusal,
+    Request, ResolvedBudget, Session, System,
+};
 
-/// A budget setting: a number of bytes, or a percentage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Amount {
-    /// This many bytes.
-    Bytes(u64),
-    /// This percentage, from 0 to 100, of what the setting is measured against.
-    Percent(u8),
+/// A monotonic clock and a way to sleep until admission may change.
+pub trait Wait {
+    /// Current time on the same clock as the deadline.
+    fn now(&self) -> Instant;
+
+    /// Return on a potential change or at the deadline. Spurious wakeups are allowed.
+    fn wait_until(&mut self, deadline: Instant);
 }
 
-/// The binary units a size may be written in, largest first.
-const UNITS: [(&str, u64); 5] = [
-    ("TiB", 1 << 40),
-    ("GiB", 1 << 30),
-    ("MiB", 1 << 20),
-    ("KiB", 1 << 10),
-    ("B", 1),
-];
+/// The answer to a request: a permit, or a refusal.
+#[derive(Debug)]
+pub enum Admission<P> {
+    /// Admitted: the work may start.
+    Admitted(P),
+    /// Refused: why, and what to drop first.
+    Refused(Refusal),
+}
 
-impl Amount {
-    /// Reads an amount: a percentage such as `50%`, or a size in bytes such as `12GiB`, `512MiB` or
-    /// `1048576`. Only binary units (`KiB`, `MiB`, `GiB`, `TiB`, or `B`) are accepted, so a size is
-    /// never read in the wrong base.
-    pub fn parse(text: &str) -> Result<Amount, String> {
-        let text = text.trim();
-        if let Some(number) = text.strip_suffix('%') {
-            return match number.trim().parse::<u8>() {
-                Ok(percent) if percent <= 100 => Ok(Amount::Percent(percent)),
-                _ => Err(format!("'{text}' is not a percentage from 0% to 100%")),
-            };
-        }
-        let (number, scale) = UNITS
-            .iter()
-            .find_map(|(unit, scale)| text.strip_suffix(unit).map(|number| (number, *scale)))
-            .unwrap_or((text, 1));
-        number
-            .trim()
-            .parse::<u64>()
-            .ok()
-            .and_then(|n| n.checked_mul(scale))
-            .map(Amount::Bytes)
-            .ok_or_else(|| {
-                format!("'{text}' is not a size: write bytes, or a number with KiB, MiB, GiB or TiB, or a percentage such as 50%")
-            })
+/// One host dispatch decision. Only the ready case owns a permit.
+pub enum Dispatch<P> {
+    /// Keep the permit for the operation's entire lifetime.
+    Ready(P),
+    /// A later attempt may fit. Nothing is reserved or queued here.
+    Wait(Refusal),
+    /// The request alone exceeds the budget.
+    Refused(Refusal),
+    /// The host withdrew the operation.
+    Cancelled,
+}
+
+/// A permit held by this process. It stays in the ledger until it is released, dropped, or the
+/// process ends.
+pub struct Permit<H: Hold> {
+    record: Record,
+    hold: Option<H>,
+}
+
+impl<H: Hold> Permit<H> {
+    /// The permit's id.
+    pub fn id(&self) -> &PermitId {
+        &self.record.id
     }
 
-    /// The bytes this amount is of `whole`.
-    fn of(self, whole: u64) -> u64 {
-        match self {
-            Amount::Bytes(bytes) => bytes,
-            Amount::Percent(percent) => {
-                u64::try_from(u128::from(whole) * u128::from(percent) / 100).unwrap_or(u64::MAX)
-            }
+    /// The permit as the ledger holds it.
+    pub fn record(&self) -> &Record {
+        &self.record
+    }
+
+    /// Removes the permit from the ledger. Dropping the permit does the same, and ignores an error.
+    pub fn release(mut self) -> Result<(), Error> {
+        match self.hold.take() {
+            Some(hold) => hold.release(),
+            None => Ok(()),
         }
     }
 }
 
-impl fmt::Display for Amount {
+impl<H: Hold> Drop for Permit<H> {
+    fn drop(&mut self) {
+        if let Some(hold) = self.hold.take() {
+            // A drop cannot report an error. The permit is freed all the same when the process ends,
+            // since the system lets go of its lock.
+            let _ = hold.release();
+        }
+    }
+}
+
+impl<H: Hold> fmt::Debug for Permit<H> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match *self {
-            Amount::Percent(percent) => write!(f, "{percent}%"),
-            Amount::Bytes(bytes) => {
-                let (unit, scale) = UNITS
-                    .iter()
-                    .find(|(_, scale)| bytes >= *scale && bytes % scale == 0)
-                    .copied()
-                    .unwrap_or(("B", 1));
-                write!(f, "{}{unit}", bytes / scale)
-            }
-        }
+        f.debug_struct("Permit")
+            .field("record", &self.record)
+            .finish_non_exhaustive()
     }
 }
 
-/// One budget setting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Field {
-    /// The memory every consumer together may hold. A percentage is of physical memory.
-    Memory,
-    /// The part of the memory budget only real work may use. A percentage is of the memory budget.
-    MemoryReserve,
-    /// The disk every consumer together may hold. A percentage is of the disk free now.
-    Disk,
-    /// The part of the disk budget only real work may use, and the free disk no permit may take. A
-    /// percentage is of the disk budget.
-    DiskReserve,
+/// The budget, the machine and every permit, as [`Budget::list`] finds them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    /// The budget in bytes, against this reading.
+    pub budget: ResolvedBudget,
+    /// The machine now.
+    pub reading: Reading,
+    /// What every permit together holds.
+    pub used: Cost,
+    /// Every live permit, oldest first.
+    pub permits: Vec<PermitStatus>,
 }
 
-impl Field {
-    /// Every setting.
-    pub const ALL: [Field; 4] = [
-        Field::Memory,
-        Field::MemoryReserve,
-        Field::Disk,
-        Field::DiskReserve,
-    ];
-
-    /// The setting's key, as a config file writes it: `memory`, `memory_reserve`, `disk` or
-    /// `disk_reserve`.
-    pub fn key(self) -> &'static str {
-        match self {
-            Field::Memory => "memory",
-            Field::MemoryReserve => "memory_reserve",
-            Field::Disk => "disk",
-            Field::DiskReserve => "disk_reserve",
-        }
-    }
-
-    /// The setting of a key, as [`Field::key`] writes it.
-    pub fn from_key(key: &str) -> Option<Field> {
-        Field::ALL.into_iter().find(|field| field.key() == key)
-    }
-
-    /// What a percentage of this setting is of, for people.
-    pub fn percent_of(self) -> &'static str {
-        match self {
-            Field::Memory => "physical memory",
-            Field::MemoryReserve => "the memory budget",
-            Field::Disk => "the disk free now",
-            Field::DiskReserve => "the disk budget",
-        }
-    }
+/// A live permit, with the memory the system charges its holder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PermitStatus {
+    /// The permit.
+    pub record: Record,
+    /// The memory the system charges to the holding process, in bytes, when it can be read.
+    pub footprint: Option<u64>,
 }
 
-/// The budget as it is set: each setting bytes or a percentage. It becomes bytes against a reading
-/// of the machine ([`BudgetSpec::resolve`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BudgetSpec {
-    /// The memory budget.
-    pub memory: Amount,
-    /// The memory reserve.
-    pub memory_reserve: Amount,
-    /// The disk budget.
-    pub disk: Amount,
-    /// The disk reserve.
-    pub disk_reserve: Amount,
+/// One machine-wide budget of memory and disk, over a ledger of permits and a reading of the
+/// machine. Admission and list reclaim ended permits. Inspection and previews leave them intact.
+pub struct Budget<L, S> {
+    ledger: L,
+    system: S,
+    budget: BudgetSpec,
 }
 
-impl Default for BudgetSpec {
-    /// Half of physical memory, a tenth of the free disk, and a quarter of each as the reserve. The
-    /// ADR of the product says why.
-    fn default() -> BudgetSpec {
-        BudgetSpec {
-            memory: Amount::Percent(50),
-            memory_reserve: Amount::Percent(25),
-            disk: Amount::Percent(10),
-            disk_reserve: Amount::Percent(25),
-        }
-    }
-}
-
-impl BudgetSpec {
-    /// One setting.
-    pub fn get(&self, field: Field) -> Amount {
-        match field {
-            Field::Memory => self.memory,
-            Field::MemoryReserve => self.memory_reserve,
-            Field::Disk => self.disk,
-            Field::DiskReserve => self.disk_reserve,
+impl<L: Ledger, S: System> Budget<L, S> {
+    /// A budget coordinator over `ledger` and `system`, with `budget`.
+    pub fn new(ledger: L, system: S, budget: BudgetSpec) -> Budget<L, S> {
+        Budget {
+            ledger,
+            system,
+            budget,
         }
     }
 
-    /// Sets one setting.
-    pub fn set(&mut self, field: Field, amount: Amount) {
-        match field {
-            Field::Memory => self.memory = amount,
-            Field::MemoryReserve => self.memory_reserve = amount,
-            Field::Disk => self.disk = amount,
-            Field::DiskReserve => self.disk_reserve = amount,
-        }
-    }
-
-    /// Sets one setting from its text, as [`Amount::parse`] reads it. `source` names where the text
-    /// came from, for the error.
-    pub fn set_text(&mut self, field: Field, text: &str, source: &str) -> Result<(), Error> {
-        let amount = Amount::parse(text).map_err(|detail| {
-            Error::InvalidBudget(format!("{} from {source}: {detail}", field.key()))
-        })?;
-        self.set(field, amount);
-        Ok(())
-    }
-
-    /// The budget in bytes on a machine as `reading` finds it. A budget of 0% or 0 bytes, or a reserve
-    /// larger than its budget, is refused: it would refuse every request without saying why.
-    pub fn resolve(&self, reading: &Reading) -> Result<Budget, Error> {
-        let memory = self.memory.of(reading.memory_total);
-        let disk = self.disk.of(reading.disk_available);
-        let budget = Budget {
-            memory,
-            memory_reserve: self.memory_reserve.of(memory),
-            disk,
-            disk_reserve: self.disk_reserve.of(disk),
+    /// Asks to start the work of `request`. An admitted permit is held by this process: it is freed
+    /// by [`Permit::release`], when it is dropped, or when the process ends.
+    pub fn admit(&self, request: &Request) -> Result<Admission<Permit<L::Hold>>, Error> {
+        let holder = Holder::Lock {
+            pid: std::process::id(),
         };
-        for (field, amount) in [(Field::Memory, self.memory), (Field::Disk, self.disk)] {
-            if amount == Amount::Percent(0) || amount == Amount::Bytes(0) {
-                return Err(Error::InvalidBudget(format!(
-                    "{} is {amount}, so nothing could be admitted",
-                    field.key()
-                )));
+        Ok(match self.decide(request, holder)? {
+            Decided::Refused(refusal) => Admission::Refused(refusal),
+            Decided::Fits(mut session, permit) => {
+                let (record, hold) = session.hold(permit)?;
+                Admission::Admitted(Permit {
+                    record,
+                    hold: Some(hold),
+                })
+            }
+        })
+    }
+
+    /// Try the host-approved footprint once, regardless of earlier forecasts.
+    /// Check cancellation before and after the ledger operation. The host owns
+    /// later cancellation, bounded retries, and validation of the proposed cost.
+    pub fn dispatch(
+        &self,
+        request: &Request,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> Result<Dispatch<Permit<L::Hold>>, Error> {
+        if cancelled() {
+            return Ok(Dispatch::Cancelled);
+        }
+        let answer = self.admit(request)?;
+        if cancelled() {
+            if let Admission::Admitted(permit) = answer {
+                permit.release()?;
+            }
+            return Ok(Dispatch::Cancelled);
+        }
+        Ok(match answer {
+            Admission::Admitted(permit) => Dispatch::Ready(permit),
+            Admission::Refused(r) if r.reason == crate::Reason::TooLarge => Dispatch::Refused(r),
+            Admission::Refused(r) => Dispatch::Wait(r),
+        })
+    }
+
+    /// Try once immediately. Retry temporary refusals on wakeups before the deadline.
+    /// No transaction is held while sleeping. On expiry return the last refusal.
+    pub fn admit_until(
+        &self,
+        request: &Request,
+        deadline: Instant,
+        wait: &mut impl Wait,
+    ) -> Result<Admission<Permit<L::Hold>>, Error> {
+        loop {
+            let answer = self.admit(request)?;
+            let Admission::Refused(ref refusal) = answer else {
+                return Ok(answer);
+            };
+            if refusal.reason == crate::Reason::TooLarge || wait.now() >= deadline {
+                return Ok(answer);
+            }
+            wait.wait_until(deadline);
+            if wait.now() >= deadline {
+                return Ok(answer);
             }
         }
-        for (field, reserve, whole) in [
-            (Field::MemoryReserve, budget.memory_reserve, memory),
-            (Field::DiskReserve, budget.disk_reserve, disk),
-        ] {
-            if reserve > whole {
-                return Err(Error::InvalidBudget(format!(
-                    "{} is {}, larger than its budget of {whole} bytes",
-                    field.key(),
-                    self.get(field)
-                )));
+    }
+
+    /// Asks to start the work of `request` for the process `pid`. An admitted permit lives until it is
+    /// released by id, or the process ends. A process that reuses the id later does not keep it.
+    pub fn admit_for(&self, request: &Request, pid: u32) -> Result<Admission<Record>, Error> {
+        let info = self
+            .system
+            .find_process(pid)?
+            .ok_or(Error::NoSuchProcess(pid))?;
+        let holder = Holder::Process {
+            pid,
+            started: info.started,
+        };
+        Ok(match self.decide(request, holder)? {
+            Decided::Refused(refusal) => Admission::Refused(refusal),
+            Decided::Fits(mut session, permit) => Admission::Admitted(session.record(permit)?),
+        })
+    }
+
+    /// Removes a permit by its id, whoever holds it.
+    pub fn release(&self, id: &PermitId) -> Result<(), Error> {
+        let mut session = self.ledger.begin()?;
+        if session.remove(id)? {
+            Ok(())
+        } else {
+            Err(Error::NoSuchPermit(id.to_string()))
+        }
+    }
+
+    /// Review every record without reclaiming permits.
+    pub fn selection(&self) -> Result<crate::Selection, Error> {
+        self.ledger.begin()?.inspect()
+    }
+
+    /// Clear only the reviewed selection, or return None if it changed.
+    pub fn clear_reviewed(&self, reviewed: &crate::Selection) -> Result<Option<usize>, Error> {
+        let mut session = self.ledger.begin()?;
+        if &session.inspect()? != reviewed {
+            return Ok(None);
+        }
+        session.clear().map(Some)
+    }
+
+    /// Inspect holders without reclaiming permits.
+    pub fn inspect(&self) -> Result<crate::Inspection, Error> {
+        Ok(crate::Inspection::read(&self.system, self.selection()?))
+    }
+
+    /// Test the current budget without creating a permit or reclaiming ended ones.
+    pub fn preview(&self, request: &Request) -> Result<crate::Preview, Error> {
+        crate::Preview::build(
+            self.budget,
+            self.system.measure_at(request.write_path.as_deref())?,
+            self.inspect()?,
+            request,
+        )
+    }
+
+    /// The budget, the machine and every live permit.
+    pub fn list(&self) -> Result<Status, Error> {
+        self.list_at(None)
+    }
+
+    /// Show all permits with reserved disk totaled for the requested volume.
+    pub fn list_at(&self, path: Option<&std::path::Path>) -> Result<Status, Error> {
+        let reading = self.system.measure_at(path)?;
+        let budget = self.budget.resolve(&reading)?;
+        let mut session = self.ledger.begin()?;
+        let live = self.sweep(&mut session)?;
+        drop(session);
+        let permits = live
+            .iter()
+            .map(|permit| PermitStatus {
+                footprint: match permit.footprint {
+                    crate::Footprint::Bytes(bytes) => Some(bytes),
+                    _ => None,
+                },
+                record: permit.record.clone(),
+            })
+            .collect();
+        Ok(Status {
+            budget,
+            reading,
+            used: total(&live, reading.volume),
+            permits,
+        })
+    }
+
+    /// Removes every permit, whoever holds it, including one the ledger cannot read. How many there
+    /// were.
+    pub fn clear(&self) -> Result<usize, Error> {
+        self.ledger.begin()?.clear()
+    }
+
+    /// Reads the machine, frees the permits of ended holders, and decides, keeping the transaction
+    /// open when the request fits so that the permit is written in it.
+    fn decide(&self, request: &Request, holder: Holder) -> Result<Decided<L::Session<'_>>, Error> {
+        let cost = request.cost()?;
+        let reading = self.system.measure_at(request.write_path.as_deref())?;
+        let budget = self.budget.resolve(&reading)?;
+        let mut session = self.ledger.begin()?;
+        let live = self.sweep(&mut session)?;
+        if let Err(refusal) = decide(request, cost, &budget, &reading, &live) {
+            return Ok(Decided::Refused(refusal));
+        }
+        let permit = NewPermit {
+            volume: reading.volume,
+            consumer: request.consumer.clone(),
+            class: request.class,
+            cost,
+            holder,
+        };
+        Ok(Decided::Fits(session, permit))
+    }
+
+    /// Removes the permits whose holders have ended, and returns the others. A lock that no process
+    /// holds has ended; so has a process id with no process, or with a process that started at
+    /// another time. When the system cannot say, the permit is kept.
+    fn sweep(&self, session: &mut L::Session<'_>) -> Result<Vec<crate::Observed>, Error> {
+        let mut live = Vec::new();
+        let mut observe = crate::inspect::observer(&self.system);
+        for entry in session.entries()? {
+            let permit = observe(entry);
+            if permit.life == crate::Life::Ended {
+                session.remove(&permit.record.id)?;
+            } else {
+                live.push(permit);
             }
         }
-        Ok(budget)
+        Ok(live)
     }
 }
 
-/// The budget in bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Budget {
-    /// Bytes of memory every consumer together may hold.
-    pub memory: u64,
-    /// Bytes of the memory budget only real work may use.
-    pub memory_reserve: u64,
-    /// Bytes of disk every consumer together may hold.
-    pub disk: u64,
-    /// Bytes of the disk budget only real work may use, and of free disk no permit may take.
-    pub disk_reserve: u64,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::Pressure;
-
-    fn reading() -> Reading {
-        Reading {
-            memory_total: 24 << 30,
-            pressure: Pressure::Normal,
-            disk_available: 500 << 30,
-            volume: None,
-        }
-    }
-
-    #[test]
-    fn amounts_read_binary_sizes_and_percentages() {
-        assert_eq!(Amount::parse("12GiB"), Ok(Amount::Bytes(12 << 30)));
-        assert_eq!(Amount::parse("512MiB"), Ok(Amount::Bytes(512 << 20)));
-        assert_eq!(Amount::parse("1 KiB"), Ok(Amount::Bytes(1024)));
-        assert_eq!(Amount::parse("7"), Ok(Amount::Bytes(7)));
-        assert_eq!(Amount::parse("7B"), Ok(Amount::Bytes(7)));
-        assert_eq!(Amount::parse("50%"), Ok(Amount::Percent(50)));
-        for bad in [
-            "12GB",
-            "12G",
-            "-1",
-            "101%",
-            "x",
-            "",
-            "99999999999TiB",
-            "1.5GiB",
-        ] {
-            assert!(Amount::parse(bad).is_err(), "{bad}");
-        }
-    }
-
-    #[test]
-    fn an_amount_prints_as_it_is_read() {
-        for text in ["12GiB", "512MiB", "1KiB", "7B", "50%", "1536MiB"] {
-            assert_eq!(Amount::parse(text).unwrap().to_string(), text);
-        }
-    }
-
-    #[test]
-    fn the_default_budget_is_half_the_memory_and_a_tenth_of_the_free_disk() {
-        let budget = BudgetSpec::default().resolve(&reading()).unwrap();
-        assert_eq!(budget.memory, 12 << 30);
-        assert_eq!(budget.memory_reserve, 3 << 30);
-        assert_eq!(budget.disk, 50 << 30);
-        assert_eq!(budget.disk_reserve, (50 << 30) / 4);
-    }
-
-    #[test]
-    fn a_reserve_larger_than_its_budget_or_an_empty_budget_is_refused() {
-        let mut spec = BudgetSpec::default();
-        spec.set(Field::Memory, Amount::Bytes(1 << 30));
-        spec.set(Field::MemoryReserve, Amount::Bytes(2 << 30));
-        assert!(matches!(
-            spec.resolve(&reading()),
-            Err(Error::InvalidBudget(_))
-        ));
-        let mut spec = BudgetSpec::default();
-        spec.set(Field::Disk, Amount::Percent(0));
-        assert!(matches!(
-            spec.resolve(&reading()),
-            Err(Error::InvalidBudget(_))
-        ));
-    }
-
-    #[test]
-    fn a_setting_from_text_names_its_source_when_it_is_wrong() {
-        let mut spec = BudgetSpec::default();
-        let error = spec
-            .set_text(Field::Disk, "lots", "POET_BUDGET_DISK")
-            .unwrap_err();
-        assert!(
-            matches!(&error, Error::InvalidBudget(detail) if detail.contains("POET_BUDGET_DISK"))
-        );
-        for field in Field::ALL {
-            assert_eq!(Field::from_key(field.key()), Some(field));
-        }
-    }
+enum Decided<T> {
+    Refused(Refusal),
+    Fits(T, NewPermit),
 }

@@ -42,6 +42,14 @@ impl Place {
         }
     }
 
+    /// The home directory containing this folder.
+    pub fn home(&self) -> &Path {
+        self.root
+            .parent()
+            .and_then(Path::parent)
+            .unwrap_or(&self.root)
+    }
+
     /// The folder.
     pub fn root(&self) -> &Path {
         &self.root

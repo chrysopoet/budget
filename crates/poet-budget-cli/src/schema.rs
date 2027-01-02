@@ -81,28 +81,45 @@ pub fn document() -> Json {
                     } } } },
         },
         "outputs": {
-            "list": { "type": "object", "required": ["budget", "machine", "used", "permits"], "additionalProperties": false,
+            "status": {
+                "type": "object",
+                "required": ["machine", "settings", "budget", "used", "headroom", "permits"],
+                "additionalProperties": false,
                 "properties": {
-                    "budget": { "type": "object", "required": ["memory", "memory_reserve", "disk", "disk_reserve"], "additionalProperties": false,
-                        "description": "The budget in bytes on this machine now.",
-                        "properties": {
-                            "memory": { "$ref": "#/$defs/bytes" }, "memory_reserve": { "$ref": "#/$defs/bytes" },
-                            "disk": { "$ref": "#/$defs/bytes" }, "disk_reserve": { "$ref": "#/$defs/bytes" },
-                        } },
                     "machine": { "type": "object", "required": ["memory_total", "pressure", "disk_available"], "additionalProperties": false,
                         "properties": {
                             "memory_total": { "$ref": "#/$defs/bytes" },
                             "pressure": { "enum": ["normal", "warn", "critical"] },
                             "disk_available": { "$ref": "#/$defs/bytes", "description": "Free disk an ordinary program may use, without the space the system could purge." },
                         } },
+                    "settings": config(),
+                    "budget": { "type": "object", "required": ["memory", "memory_reserve", "disk", "disk_reserve"], "additionalProperties": false,
+                        "description": "The budget in bytes on this machine now.",
+                        "properties": {
+                            "memory": { "$ref": "#/$defs/bytes" }, "memory_reserve": { "$ref": "#/$defs/bytes" },
+                            "disk": { "$ref": "#/$defs/bytes" }, "disk_reserve": { "$ref": "#/$defs/bytes" },
+                        } },
                     "used": { "type": "object", "required": ["memory", "disk"], "additionalProperties": false,
                         "properties": { "memory": { "$ref": "#/$defs/bytes" }, "disk": { "$ref": "#/$defs/bytes" } } },
+                    "headroom": {
+                        "type": "object",
+                        "required": ["memory", "disk", "speculative_memory", "speculative_disk"],
+                        "additionalProperties": false,
+                        "description": "Remaining budget headroom in bytes, for real and speculative work.",
+                        "properties": {
+                            "memory": { "$ref": "#/$defs/bytes" },
+                            "disk": { "$ref": "#/$defs/bytes" },
+                            "speculative_memory": { "$ref": "#/$defs/bytes" },
+                            "speculative_disk": { "$ref": "#/$defs/bytes" },
+                        }
+                    },
                     "permits": { "type": "array", "description": "Every live permit, oldest first.",
                         "items": { "$ref": "#/$defs/permit_fields",
                             "properties": { "footprint": { "oneOf": [ { "$ref": "#/$defs/bytes" }, { "type": "null" } ],
                                 "description": "The memory the system charges to the holding process, when it can be read." } },
                             "unevaluatedProperties": false } },
-                } },
+                }
+            },
             "admit": { "oneOf": [
                 { "type": "object", "required": ["admitted", "permit"], "additionalProperties": false,
                   "properties": { "admitted": { "const": true }, "permit": { "$ref": "#/$defs/permit" } } },
@@ -123,8 +140,8 @@ pub fn document() -> Json {
             "error": { "$ref": "#/$defs/error" },
         },
     });
-    let list = &document["outputs"]["list"]["properties"];
-    let cost = &list["used"];
+    let status = &document["outputs"]["status"]["properties"];
+    let cost = &status["used"];
     let unreadable = json!({"type":"array","items":{"type":"string"}});
     let inspect = json!({"type":"object","additionalProperties":false,
         "required":["live","ended","uncertain","unreadable","permits"],
@@ -136,36 +153,11 @@ pub fn document() -> Json {
                     "footprint":{"oneOf":[{"type":"null"},{"$ref":"#/$defs/bytes"}]}}}}}});
     let preview = json!({"type":"object","additionalProperties":false,
         "required":["fits","settings","budget","pressure","disk_available","committed","additional","shortfall","disk_space_shortfall","after_release","refusal"],
-        "properties":{"fits":{"type":"boolean"},"settings":config(),"budget":list["budget"],
-            "pressure":list["machine"]["properties"]["pressure"],"disk_available":{"$ref":"#/$defs/bytes"},
+        "properties":{"fits":{"type":"boolean"},"settings":config(),"budget":status["budget"],
+            "pressure":status["machine"]["properties"]["pressure"],"disk_available":{"$ref":"#/$defs/bytes"},
             "committed":cost,"additional":cost,"shortfall":cost,"after_release":cost,
             "disk_space_shortfall":{"$ref":"#/$defs/bytes"},
             "refusal":{"oneOf":[{"type":"null"},document["outputs"]["admit"]["oneOf"][1]]}}});
-    let status = json!({
-        "type": "object",
-        "required": ["machine", "settings", "budget", "used", "headroom", "permits"],
-        "additionalProperties": false,
-        "properties": {
-            "machine": list["machine"],
-            "settings": config(),
-            "budget": list["budget"],
-            "used": list["used"],
-            "headroom": {
-                "type": "object",
-                "required": ["memory", "disk", "speculative_memory", "speculative_disk"],
-                "additionalProperties": false,
-                "description": "Remaining budget headroom in bytes, for real and speculative work.",
-                "properties": {
-                    "memory": { "$ref": "#/$defs/bytes" },
-                    "disk": { "$ref": "#/$defs/bytes" },
-                    "speculative_memory": { "$ref": "#/$defs/bytes" },
-                    "speculative_disk": { "$ref": "#/$defs/bytes" },
-                }
-            },
-            "permits": list["permits"],
-        }
-    });
-    document["outputs"]["status"] = status;
     document["outputs"]["inspect"] = inspect;
     document["outputs"]["admit_preview"] = preview;
     document["outputs"]["clear_preview"] = json!({"type":"object","additionalProperties":false,
