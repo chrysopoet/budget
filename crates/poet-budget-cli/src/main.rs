@@ -371,7 +371,7 @@ fn run(command: Command) -> Result<Outcome, CliError> {
         Command::Schema => {
             let document = schema::document();
             Ok(Outcome::Done(Answer {
-                text: output::json_text(&document),
+                text: output::pretty_json_text(&document),
                 json: document,
             }))
         }

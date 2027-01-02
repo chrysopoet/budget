@@ -15,6 +15,10 @@ pub struct Answer {
 }
 
 pub fn json_text(value: &Json) -> String {
+    format!("{}\n", serde_json::to_string(value).unwrap_or_default())
+}
+
+pub fn pretty_json_text(value: &Json) -> String {
     format!(
         "{}\n",
         serde_json::to_string_pretty(value).unwrap_or_default()
@@ -392,5 +396,13 @@ mod tests {
         assert_eq!(size(1000), "1000B");
         assert_eq!(size(1536), "1.5KiB");
         assert_eq!(size(12 << 30), "12.0GiB");
+    }
+
+    #[test]
+    fn json_text_is_compact_single_line() {
+        let value = json!({"a": 1, "b": {"c": true}});
+        let compact = json_text(&value);
+        assert_eq!(compact.lines().count(), 1);
+        assert!(compact.len() < pretty_json_text(&value).len());
     }
 }
